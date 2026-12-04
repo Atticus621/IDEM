@@ -1,0 +1,1526 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🕒 24h 时间块｜行为追踪版</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Microsoft Yahei", sans-serif;
+        }
+        body {
+            background-color: #1f2937;
+            color: #fff;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+        .container {
+            width: 100%;
+            max-width: 440px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 18px;
+            position:relative;
+        }
+        h1 {
+            font-size: 24px;
+        }
+        .gear-btn {
+            position:absolute;
+            top:0;
+            right:0;
+            font-size:28px;
+            cursor:pointer;
+            user-select:none;
+        }
+        /* 遮罩通用 */
+        .overlay {
+            position:fixed;
+            top:0;
+            left:0;
+            width:100%;
+            height:100%;
+            background:#00000066;
+            display:none;
+            align-items:center;
+            justify-content:center;
+            z-index:100;
+        }
+        .panel-modal {
+            background:#272e3b;
+            padding:24px;
+            border-radius:18px;
+            width: min(90%,360px);
+        }
+        .panel-modal h3 {
+            margin-bottom:18px;
+            font-size:18px;
+        }
+        /* 设置弹窗 */
+        .set-row {
+            margin:12px 0;
+        }
+        .set-row button,
+        .import-label-set {
+            width:100%;
+            padding:12px;
+            border:none;
+            border-radius:12px;
+            background:#444;
+            color:white;
+            cursor:pointer;
+            font-size:14px;
+            text-align:center;
+            display:block;
+        }
+        .set-row button:hover,
+        .import-label-set:hover {
+            background:#555;
+        }
+        .btn-close-set {
+            margin-top:20px;
+            background:#2563eb !important;
+        }
+        #importFileSet {
+            display:none;
+        }
+        /* 选项卡 */
+        .tab-wrap {
+            width:100%;
+            display:flex;
+            border-radius:14px;
+            overflow:hidden;
+            background:#333;
+        }
+        .tab {
+            flex:1;
+            padding:11px 0;
+            text-align:center;
+            cursor:pointer;
+            font-size:15px;
+            user-select:none;
+        }
+        .tab.active {
+            background:#2563eb;
+        }
+        .panel {
+            width:100%;
+        }
+        .panel.hide {
+            display:none;
+        }
+        /* 日期 */
+        .date-wrap {
+            width:100%;
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            gap:10px;
+        }
+        .date-wrap button {
+            width:40px;
+            height:40px;
+            border:none;
+            border-radius:12px;
+            background:#334155;
+            color:white;
+            font-size:18px;
+            cursor:pointer;
+        }
+        .date-wrap button:hover {
+            background:#475569;
+        }
+        #dateInput {
+            padding:10px 12px;
+            border-radius:12px;
+            border:none;
+            outline:none;
+            font-size:14px;
+        }
+        /* 环形钟表 保留刻度 */
+        .clock-wrap {
+            position: relative;
+            width: 340px;
+            height: 340px;
+        }
+        canvas#clock {
+            width: 100%;
+            height: 100%;
+        }
+        .center-info {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+        }
+        .now-time {
+            font-size: 30px;
+            font-weight: bold;
+            color: #38bdf8;
+        }
+        .current-item {
+            margin-top:4px;
+            font-size:16px;
+            color:#cbd5e1;
+        }
+        /* 主录入弹窗：事项(主标签) / 副标签 / 时间 / 确定 */
+        .main-row {
+            margin-bottom:14px;
+            display:flex;
+            flex-direction:column;
+            gap:6px;
+        }
+        .main-row label {
+            font-size:14px;
+            color:#ddd;
+        }
+        .btn-select {
+            padding:10px 12px;
+            border:none;
+            border-radius:12px;
+            background:#444;
+            color:#fff;
+            text-align:left;
+            cursor:pointer;
+            font-size:14px;
+        }
+        .btn-select:disabled {
+            background:#333;
+            color:#777;
+            cursor:not-allowed;
+        }
+        .tip-sub-disable {
+            font-size:12px;
+            color:#94a3b8;
+            margin-top:2px;
+        }
+        .main-row input[type="time"] {
+            padding:10px 12px;
+            border-radius:12px;
+            border:none;
+            outline:none;
+            color:#111;
+            font-size:14px;
+        }
+        .modal-buttons-main {
+            margin-top:22px;
+            display:flex;
+            gap:10px;
+        }
+        .btn-ok {
+            flex:1;
+            padding:12px;
+            border:none;
+            border-radius:14px;
+            font-size:15px;
+            cursor:pointer;
+            background:#2563eb;
+            color:white;
+            font-weight:bold;
+        }
+        .btn-cancel {
+            flex:1;
+            padding:12px;
+            border:none;
+            border-radius:14px;
+            font-size:15px;
+            cursor:pointer;
+            background:#444;
+            color:white;
+        }
+        /* 标签选择弹窗 */
+        .list-wrap {
+            max-height: min(52vh, 390px);
+            overflow:auto;
+            border:1px solid #444;
+            border-radius:14px;
+            padding:8px 10px;
+            margin:10px 0;
+        }
+        .item-line {
+            display:flex;
+            align-items:center;
+            gap:10px;
+            min-height:44px;
+            padding:6px 2px;
+            border-bottom:1px solid #333;
+        }
+        .color-block {
+            width:30px;
+            height:30px;
+            flex:0 0 30px;
+            padding:0;
+            border:2px solid #ffffff55;
+            border-radius:8px;
+            cursor:pointer;
+            background:transparent;
+        }
+        .item-name-text {
+            flex:1;
+            min-width:0;
+            padding:7px 8px;
+            border:0;
+            border-radius:8px;
+            background:transparent;
+            color:#fff;
+            text-align:left;
+            font-size:14px;
+            cursor:text;
+        }
+        .item-name-text:focus { outline:1px solid #60a5fa; background:#1f2937; }
+        .item-line.is-selected .item-name-text{color:#7dd3fc;font-weight:700}
+        .item-hint { color:#94a3b8; font-size:11px; padding:4px 2px 8px; }
+        .inline-add-row { display:flex; align-items:center; gap:8px; padding:9px 2px 3px; }
+        .inline-add-row input[type="text"] { flex:1; min-width:0; padding:9px 10px; border:1px solid #475569; border-radius:9px; background:#1f2937; color:#fff; font-size:14px; }
+        .inline-add-row button { padding:9px 12px; border:0; border-radius:9px; background:#16a34a; color:white; cursor:pointer; }
+        .inline-add-row .color-block { width:30px; height:30px; flex:0 0 30px; padding:0; border:2px solid #ffffff55; background:transparent; }
+        .palette-wrap { display:none; grid-template-columns:repeat(8,minmax(0,1fr)); gap:8px; padding:9px 4px 12px; border-bottom:1px solid #334155; }
+        .palette-wrap.show { display:grid; }
+        .palette-swatch { width:100%; aspect-ratio:1; min-height:25px; border:2px solid #ffffff55; border-radius:7px; cursor:pointer; }
+        .palette-swatch.selected { outline:2px solid #fff; outline-offset:2px; }
+        .time-inputs { display:flex; align-items:center; gap:9px; }
+        .time-inputs input { width:76px; padding:12px 8px; border:0; border-radius:10px; background:#f8fafc; color:#111827; text-align:center; font-size:22px; font-weight:600; font-variant-numeric:tabular-nums; }
+        .time-inputs span { color:#cbd5e1; font-size:14px; }
+        .time-hint { color:#94a3b8; font-size:12px; margin-top:5px; }
+        .item-del-x {
+            color:#f87171;
+            cursor:pointer;
+            font-size:18px;
+            user-select:none;
+        }
+        .add-new-line {
+            margin-top:14px;
+            display:flex;
+            gap:6px;
+            align-items:center;
+            flex-wrap:wrap;
+        }
+        .add-new-line input {
+            flex:1;
+            padding:8px 10px;
+            border-radius:10px;
+            border:none;
+            outline:none;
+            color:#111;
+            font-size:14px;
+        }
+        .add-new-line input[type="color"] {
+            width:44px;
+            height:38px;
+            border:none;
+            border-radius:10px;
+        }
+        .btn-add-new {
+            padding:8px 10px;
+            border:none;
+            border-radius:10px;
+            background:#16a34a;
+            color:white;
+            cursor:pointer;
+            font-size:14px;
+        }
+        /* 记录列表 */
+        .log-wrap {
+            width:100%;
+            max-height:220px;
+            overflow:auto;
+            border:1px solid #444;
+            border-radius:16px;
+            padding:14px;
+        }
+        .log-title {
+            margin-bottom:8px;
+        }
+        .log-item {
+            padding:7px 0;
+            border-bottom:1px solid #333;
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+        }
+        .log-name {
+            display:flex;
+            align-items:center;
+            gap:6px;
+            font-size:14px;
+        }
+        .color-dot {
+            width:14px;
+            height:14px;
+            border-radius:999px;
+            display:inline-block;
+        }
+        .log-time {
+            color:#94a3b8;
+            font-size:13px;
+            margin-right:8px;
+        }
+        .log-del {
+            color:#f87171;
+            cursor:pointer;
+            font-size:16px;
+            user-select:none;
+        }
+        .empty-tip {
+            color:#94a3b8;
+            font-size:14px;
+        }
+        /* ========== 行为追踪系统样式 ========== */
+        .track-wrap {
+            width:100%;
+            border:1px solid #444;
+            border-radius:16px;
+            padding:14px;
+        }
+        .sub-tab-wrap {
+            display:flex;
+            border-radius:10px;
+            overflow:hidden;
+            background:#334155;
+            margin-bottom:14px;
+        }
+        .sub-tab {
+            flex:1;
+            padding:9px 0;
+            text-align:center;
+            font-size:13px;
+            cursor:pointer;
+            user-select:none;
+        }
+        .sub-tab.active {
+            background:#16a34a;
+        }
+        .sub-tab.neg.active {
+            background:#ef4444;
+        }
+        .track-panel {
+            display:none;
+        }
+        .track-panel.show {
+            display:block;
+        }
+        .track-add-row {
+            display:flex;
+            gap:6px;
+            margin-bottom:12px;
+        }
+        .track-add-row input {
+            flex:1;
+            padding:9px 11px;
+            border-radius:12px;
+            border:none;
+            outline:none;
+            color:#111;
+            font-size:14px;
+        }
+        .track-add-row button {
+            padding:9px 12px;
+            border:none;
+            border-radius:12px;
+            background:#2563eb;
+            color:white;
+            cursor:pointer;
+        }
+        .track-item {
+            padding:10px 0;
+            border-bottom:1px solid #333;
+            display:flex;
+            align-items:center;
+            gap:10px;
+        }
+        .track-check {
+            font-size:20px;
+            cursor:pointer;
+            user-select:none;
+            flex-shrink:0;
+        }
+        .track-text {
+            flex:1;
+            font-size:14px;
+        }
+        .track-text.done {
+            text-decoration: line-through;
+            color:#888;
+        }
+        .track-count {
+            font-size:13px;
+            color:#94a3b8;
+            margin-top:2px;
+        }
+        .track-actions {
+            display:flex;
+            gap:8px;
+            align-items:center;
+        }
+        .btn-plus {
+            padding:6px 10px;
+            border:none;
+            border-radius:8px;
+            background:#16a34a;
+            color:white;
+            cursor:pointer;
+            font-size:13px;
+        }
+        .btn-undo {
+            padding:6px 8px;
+            border:none;
+            border-radius:8px;
+            background:#64748b;
+            color:white;
+            cursor:pointer;
+            font-size:12px;
+        }
+        .track-del {
+            color:#f87171;
+            cursor:pointer;
+            font-size:16px;
+            user-select:none;
+        }
+        .count-badge {
+            display:inline-block;
+            padding:2px 8px;
+            border-radius:999px;
+            background:#334155;
+            font-size:12px;
+            font-weight:bold;
+            color:#f1f5f9;
+            margin-left:6px;
+        }
+        .neg-count {
+            color:#fca5a5;
+        }
+        /* 周日历 */
+        .calendar-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0 12px}
+        .calendar-toolbar button{border:0;border-radius:9px;padding:8px 11px;background:#334155;color:#fff;font-size:13px}
+        .week-range{font-size:13px;color:#cbd5e1;text-align:center;flex:1}
+        .calendar-scroll{width:100%;overflow:auto;border:1px solid #475569;border-radius:12px;background:#f8fafc;color:#334155}
+        .week-grid{display:grid;grid-template-columns:66px repeat(7,minmax(88px,1fr));min-width:682px}
+        .week-head{position:sticky;top:0;z-index:4;background:#f8fafc;text-align:center;padding:10px 3px;border-bottom:1px solid #d1d5db;border-right:1px solid #e5e7eb;font-size:12px}
+        .week-head.today{color:#0284c7;font-weight:700}
+        .time-head{position:sticky;left:0;z-index:5;background:#f8fafc}
+        .time-cell{height:64px;border-right:1px solid #e5e7eb;border-bottom:1px solid #e5e7eb;position:relative;background:#fff;cursor:pointer}
+        .time-cell:hover{background:#eff6ff}.time-cell{z-index:1}.time-cell:has(.calendar-event){z-index:3}
+        .time-label{height:64px;position:sticky;left:0;z-index:2;background:#f8fafc;border-right:1px solid #d1d5db;border-bottom:1px solid #e5e7eb;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;color:#475569}
+        .time-label strong{font-size:14px}
+        .calendar-event{position:absolute;left:3px;right:3px;top:3px;z-index:3;border-radius:6px;padding:5px;color:#fff;font-size:12px;line-height:1.35;overflow:hidden;box-shadow:0 1px 3px #0002;cursor:pointer;white-space:normal;word-break:break-word}
+        .calendar-event small{display:block;opacity:.9;margin-top:4px;font-size:10px}
+        .calendar-empty{padding:14px;color:#94a3b8;font-size:12px;text-align:center}
+        .calendar-hint{font-size:11px;color:#94a3b8;margin:8px 2px}
+        .duration-select{width:100%;padding:10px;border:0;border-radius:10px;background:#f8fafc;color:#111827}
+        @media(max-width:520px){body{padding:12px}.container{max-width:100%}.week-grid{grid-template-columns:58px repeat(7,minmax(82px,1fr));min-width:632px}.calendar-scroll{border-radius:9px}}
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🕒 24 小时时间块</h1>
+        <div class="gear-btn" onclick="openSettings()">⚙</div>
+        <div class="tab-wrap">
+            <div class="tab active" onclick="switchTab('time')">时间环</div>
+            <div class="tab" onclick="switchTab('calendar')">周日历</div>
+            <div class="tab" onclick="switchTab('note')">行为追踪</div>
+        </div>
+
+        <!-- 时间环面板 -->
+        <div class="panel" id="panel-time">
+            <div class="date-wrap">
+                <button onclick="prevDay()">←</button>
+                <input type="date" id="dateInput" onchange="onDateChange()">
+                <button onclick="nextDay()">→</button>
+            </div>
+            <div class="clock-wrap">
+                <canvas id="clock" width="340" height="340"></canvas>
+                <div class="center-info">
+                    <div class="now-time" id="nowTime">00:00</div>
+                    <div class="current-item" id="currentTip">等待记录</div>
+                </div>
+            </div>
+            <div class="log-wrap">
+                <div class="log-title">📋 本日记录</div>
+                <div id="logBox"></div>
+            </div>
+            <button class="open-modal-main-btn" onclick="openMainRecordModal()">
+                📌 添加时间记录
+            </button>
+        </div>
+
+        <!-- 周日历面板 -->
+        <div class="panel hide" id="panel-calendar">
+            <div class="calendar-toolbar">
+                <button onclick="changeWeek(-1)">‹ 上周</button>
+                <div class="week-range" id="weekRange"></div>
+                <button onclick="goThisWeek()">本周</button>
+                <button onclick="changeWeek(1)">下周 ›</button>
+            </div>
+            <div class="calendar-scroll">
+                <div class="week-grid" id="weekGrid"></div>
+            </div>
+            <div class="calendar-hint">点击空白时间格即可添加事件；点击已有事件可查看或删除。默认事件时长 50 分钟，可在添加时调整。</div>
+        </div>
+
+        <!-- 行为追踪面板（原记事本） -->
+        <div class="panel hide" id="panel-note">
+            <div class="track-wrap">
+                <div class="sub-tab-wrap">
+                    <div class="sub-tab active" onclick="switchTrackTab('daily')">每日任务</div>
+                    <div class="sub-tab" onclick="switchTrackTab('positive')">积极行为</div>
+                    <div class="sub-tab neg" onclick="switchTrackTab('negative')">消极行为</div>
+                </div>
+
+                <!-- 每日任务 -->
+                <div class="track-panel show" id="track-daily">
+                    <div class="track-add-row">
+                        <input id="dailyInput" placeholder="添加每日任务（每天自动重置）">
+                        <button onclick="addDailyTask()">➕添加</button>
+                    </div>
+                    <div id="dailyBox"></div>
+                </div>
+
+                <!-- 积极行为 -->
+                <div class="track-panel" id="track-positive">
+                    <div class="track-add-row">
+                        <input id="positiveInput" placeholder="添加积极目标（一次性完成）">
+                        <button onclick="addPositiveTask()">➕添加</button>
+                    </div>
+                    <div id="positiveBox"></div>
+                </div>
+
+                <!-- 消极行为 -->
+                <div class="track-panel" id="track-negative">
+                    <div class="track-add-row">
+                        <input id="negativeInput" placeholder="添加需要控制的行为">
+                        <button onclick="addNegativeBehavior()">➕添加</button>
+                    </div>
+                    <div id="negativeBox"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 设置弹窗 -->
+    <div class="overlay" id="settingsOverlay">
+        <div class="panel-modal">
+            <h3>⚙ 设置</h3>
+            <div class="set-row">
+                <button onclick="clearAllCache()">🗑 清空本工具全部数据</button>
+            </div>
+            <div class="set-row">
+                <button onclick="exportData()">📤 导出全部备份</button>
+            </div>
+            <div class="set-row">
+                <label class="import-label-set">📥 导入备份
+                    <input id="importFileSet" type="file" accept=".json" onchange="importData(this)">
+                </label>
+            </div>
+            <div class="set-row">
+                <button class="btn-close-set" onclick="closeSettings()">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 主记录弹窗 -->
+    <div class="overlay" id="mainRecordOverlay">
+        <div class="panel-modal">
+            <h3>📌 添加记录</h3>
+            <div class="main-row">
+                <label>主标签（事项）</label>
+                <button class="btn-select" id="btnPickItem" onclick="openLabelModal('main')">选择主标签</button>
+            </div>
+            <div class="main-row">
+                <label>副标签</label>
+                <button class="btn-select" id="btnPickSub" onclick="openLabelModal('sub')">选择副标签</button>
+                <div class="tip-sub-disable" id="subTip">可自由选择副标签</div>
+            </div>
+            <div class="main-row" id="calendarDurationRow" style="display:none">
+                <label>事件时长</label>
+                <select id="calendarDuration" class="duration-select">
+                    <option value="30">30 分钟</option><option value="50" selected>50 分钟</option>
+                    <option value="60">1 小时</option><option value="90">1 小时 30 分钟</option>
+                    <option value="120">2 小时</option><option value="180">3 小时</option>
+                </select>
+            </div>
+            <div class="main-row">
+                <label id="recordTimeLabel">记录时刻（不填写则使用当前时间）</label>
+                <div class="time-inputs">
+                    <input id="recordHourInput" type="text" inputmode="numeric" maxlength="2" placeholder="时" aria-label="小时">
+                    <span>时</span>
+                    <input id="recordMinuteInput" type="text" inputmode="numeric" maxlength="2" placeholder="分" aria-label="分钟">
+                    <span>分</span>
+                </div>
+                <div class="time-hint">直接输入两位数字，例如 08 时 05 分；小时 00–23，分钟 00–59</div>
+            </div>
+            <div class="modal-buttons-main">
+                <button class="btn-ok" onclick="saveMainRecord()">✅ 确定</button>
+                <button class="btn-cancel" onclick="closeMainRecordModal()">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 标签弹窗 -->
+    <div class="overlay" id="labelSelectOverlay">
+        <div class="panel-modal">
+            <h3 id="labelModalTitle">选择标签</h3>
+            <div class="item-hint">点击标签名称可修改文字；点击左侧色块可修改颜色；点击其他位置即可选中标签。</div>
+            <div class="list-wrap" id="labelListContainer"></div>
+            <div style="margin-top:18px;">
+                <button class="btn-cancel" onclick="closeLabelModal()">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ========== 通用配置与工具函数 ==========
+        const LABEL_PALETTE = ["#ef4444","#f97316","#f59e0b","#eab308","#84cc16","#22c55e","#10b981","#14b8a6","#06b6d4","#0ea5e9","#3b82f6","#6366f1","#8b5cf6","#a855f7","#d946ef","#ec4899","#f43f5e","#a1a1aa","#737373","#525252","#334155","#888888"];
+        const defaultMainLabels = [
+            {name:"睡觉", color:"#888888"},
+            {name:"看手机", color:"#f87171"},
+            {name:"学习", color:"#3b82f6"},
+            {name:"吃饭", color:"#facc15"},
+            {name:"运动", color:"#22c55e"}
+        ];
+        const defaultSubLabels = [
+            {name:"上课", color:"#93c5fd"},
+            {name:"刷题", color:"#2563eb"},
+            {name:"休息", color:"#c4b5fd"},
+            {name:"通勤", color:"#fde68a"}
+        ];
+
+        let currentLabelType = "main";
+        let selectedMain = null;
+        let selectedSub = null;
+        let viewDate = new Date();
+        let calendarMode = false;
+        let calendarStartDate = new Date();
+        let pendingCalendarStart = null;
+        const canvas = document.getElementById("clock");
+        const ctx = canvas.getContext("2d");
+
+        function readStorage(key, fallback){
+            try {
+                const raw = localStorage.getItem(key);
+                return raw === null ? fallback : JSON.parse(raw);
+            } catch(err) {
+                console.warn(`读取${key}失败，使用默认数据`, err);
+                return fallback;
+            }
+        }
+        function escapeHTML(value){
+            return String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+        }
+        function safeColor(value, fallback="#64748b"){
+            return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
+        }
+        function genId(){
+            return crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+        }
+        function getTodayStr(){
+            const d = new Date();
+            return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
+        }
+
+        // ========== 原有标签与记录数据 ==========
+        function loadMainList(){
+            const value = readStorage("mainLabelList", defaultMainLabels);
+            return Array.isArray(value) ? value.filter(x=>x && typeof x.name === "string") : defaultMainLabels;
+        }
+        function saveMainList(arr){ localStorage.setItem("mainLabelList", JSON.stringify(arr)); }
+        function loadSubList(){
+            const value = readStorage("subLabelList", defaultSubLabels);
+            return Array.isArray(value) ? value.filter(x=>x && typeof x.name === "string") : defaultSubLabels;
+        }
+        function saveSubList(arr){ localStorage.setItem("subLabelList", JSON.stringify(arr)); }
+        function loadLogs(){
+            const value = readStorage("timeRecords", []);
+            return Array.isArray(value) ? value.filter(r=>r && Number.isFinite(Number(r.timestamp))).map((r,i)=>({
+                ...r,
+                id: (typeof r.id === "string" && /^[a-zA-Z0-9_-]+$/.test(r.id)) ? r.id : `legacy-${r.timestamp}-${i}`
+            })) : [];
+        }
+        function saveLogs(arr){ localStorage.setItem("timeRecords", JSON.stringify(arr)); }
+        function loadCalendarEvents(){
+            const v = readStorage("calendarEvents", []);
+            return Array.isArray(v) ? v.filter(e=>e && Number.isFinite(Number(e.start)) && Number.isFinite(Number(e.end)) && Number(e.end)>Number(e.start)) : [];
+        }
+        function saveCalendarEvents(arr){ localStorage.setItem("calendarEvents", JSON.stringify(arr)); }
+
+        // ========== 行为追踪数据 ==========
+        // 每日任务
+        function loadDailyTasks(){
+            const data = readStorage("dailyTasks", {lastReset:"", tasks:[]});
+            // 跨天自动重置
+            const today = getTodayStr();
+            if(data.lastReset !== today){
+                data.tasks = (data.tasks || []).map(t => ({...t, done:false}));
+                data.lastReset = today;
+                saveDailyTasks(data);
+            }
+            return data.tasks || [];
+        }
+        function saveDailyTasks(tasks){
+            const data = {
+                lastReset: getTodayStr(),
+                tasks: tasks
+            };
+            localStorage.setItem("dailyTasks", JSON.stringify(data));
+        }
+
+        // 积极行为（一次性任务）
+        function loadPositiveTasks(){
+            const value = readStorage("positiveTasks", []);
+            return Array.isArray(value) ? value.filter(t=>t && typeof t.name === "string") : [];
+        }
+        function savePositiveTasks(arr){ localStorage.setItem("positiveTasks", JSON.stringify(arr)); }
+
+        // 消极行为（累计次数+历史记录）
+        function loadNegativeBehaviors(){
+            const value = readStorage("negativeBehaviors", []);
+            return Array.isArray(value) ? value.filter(b=>b && typeof b.name === "string") : [];
+        }
+        function saveNegativeBehaviors(arr){ localStorage.setItem("negativeBehaviors", JSON.stringify(arr)); }
+
+        // ========== 行为追踪渲染与交互 ==========
+        function switchTrackTab(type){
+            document.querySelectorAll(".sub-tab").forEach(el=>el.classList.remove("active"));
+            document.querySelectorAll(".track-panel").forEach(el=>el.classList.remove("show"));
+            document.querySelector(`.sub-tab[onclick="switchTrackTab('${type}')"]`).classList.add("active");
+            document.getElementById(`track-${type}`).classList.add("show");
+        }
+
+        // 每日任务
+        function addDailyTask(){
+            const input = document.getElementById("dailyInput");
+            const name = input.value.trim();
+            if(!name) return;
+            const tasks = loadDailyTasks();
+            tasks.push({id:genId(), name, done:false});
+            saveDailyTasks(tasks);
+            input.value = "";
+            renderDailyTasks();
+        }
+        function toggleDailyTask(id){
+            const tasks = loadDailyTasks();
+            const task = tasks.find(t=>t.id===id);
+            if(task) task.done = !task.done;
+            saveDailyTasks(tasks);
+            renderDailyTasks();
+        }
+        function delDailyTask(id){
+            if(!confirm("确定删除这个每日任务？")) return;
+            const tasks = loadDailyTasks().filter(t=>t.id!==id);
+            saveDailyTasks(tasks);
+            renderDailyTasks();
+        }
+        function renderDailyTasks(){
+            const box = document.getElementById("dailyBox");
+            const tasks = loadDailyTasks();
+            if(tasks.length === 0){
+                box.innerHTML = `<div class="empty-tip">暂无每日任务，添加后每天自动重置</div>`;
+                return;
+            }
+            box.innerHTML = "";
+            tasks.forEach(task=>{
+                const div = document.createElement("div");
+                div.className = "track-item";
+                div.innerHTML = `
+                    <span class="track-check" onclick="toggleDailyTask('${task.id}')">${task.done ? "☑" : "☐"}</span>
+                    <div class="track-text ${task.done ? "done" : ""}">${escapeHTML(task.name)}</div>
+                    <span class="track-del" onclick="delDailyTask('${task.id}')">✕</span>
+                `;
+                box.appendChild(div);
+            });
+        }
+
+        // 积极行为
+        function addPositiveTask(){
+            const input = document.getElementById("positiveInput");
+            const name = input.value.trim();
+            if(!name) return;
+            const tasks = loadPositiveTasks();
+            tasks.push({id:genId(), name, done:false, createTime:Date.now()});
+            savePositiveTasks(tasks);
+            input.value = "";
+            renderPositiveTasks();
+        }
+        function togglePositiveTask(id){
+            const tasks = loadPositiveTasks();
+            const task = tasks.find(t=>t.id===id);
+            if(task){
+                task.done = !task.done;
+                task.finishTime = task.done ? Date.now() : null;
+            }
+            savePositiveTasks(tasks);
+            renderPositiveTasks();
+        }
+        function delPositiveTask(id){
+            if(!confirm("确定删除这个积极目标？")) return;
+            const tasks = loadPositiveTasks().filter(t=>t.id!==id);
+            savePositiveTasks(tasks);
+            renderPositiveTasks();
+        }
+        function renderPositiveTasks(){
+            const box = document.getElementById("positiveBox");
+            const tasks = loadPositiveTasks();
+            if(tasks.length === 0){
+                box.innerHTML = `<div class="empty-tip">暂无积极目标，添加长期想要完成的事</div>`;
+                return;
+            }
+            box.innerHTML = "";
+            tasks.forEach(task=>{
+                const div = document.createElement("div");
+                div.className = "track-item";
+                const timeText = task.done && task.finishTime
+                    ? `<div class="track-count">完成于 ${new Date(task.finishTime).toLocaleDateString()}</div>`
+                    : "";
+                div.innerHTML = `
+                    <span class="track-check" onclick="togglePositiveTask('${task.id}')">${task.done ? "☑" : "☐"}</span>
+                    <div>
+                        <div class="track-text ${task.done ? "done" : ""}">${escapeHTML(task.name)}</div>
+                        ${timeText}
+                    </div>
+                    <span class="track-del" onclick="delPositiveTask('${task.id}')">✕</span>
+                `;
+                box.appendChild(div);
+            });
+        }
+
+        // 消极行为
+        function addNegativeBehavior(){
+            const input = document.getElementById("negativeInput");
+            const name = input.value.trim();
+            if(!name) return;
+            const list = loadNegativeBehaviors();
+            list.push({id:genId(), name, records:[]});
+            saveNegativeBehaviors(list);
+            input.value = "";
+            renderNegativeBehaviors();
+        }
+        function addNegativeRecord(id){
+            const list = loadNegativeBehaviors();
+            const item = list.find(b=>b.id===id);
+            if(item){
+                item.records.push({time:Date.now()});
+                saveNegativeBehaviors(list);
+                renderNegativeBehaviors();
+            }
+        }
+        function undoNegativeRecord(id){
+            const list = loadNegativeBehaviors();
+            const item = list.find(b=>b.id===id);
+            if(item && item.records.length > 0){
+                if(!confirm("撤销最近一次记录？")) return;
+                item.records.pop();
+                saveNegativeBehaviors(list);
+                renderNegativeBehaviors();
+            }
+        }
+        function delNegativeBehavior(id){
+            if(!confirm("确定删除这个行为及其全部记录？")) return;
+            const list = loadNegativeBehaviors().filter(b=>b.id!==id);
+            saveNegativeBehaviors(list);
+            renderNegativeBehaviors();
+        }
+        function renderNegativeBehaviors(){
+            const box = document.getElementById("negativeBox");
+            const list = loadNegativeBehaviors();
+            if(list.length === 0){
+                box.innerHTML = `<div class="empty-tip">暂无记录项，添加需要控制的行为</div>`;
+                return;
+            }
+            box.innerHTML = "";
+            list.forEach(item=>{
+                const count = item.records.length;
+                const lastTime = count > 0
+                    ? `<div class="track-count">最近：${new Date(item.records[count-1].time).toLocaleString()}</div>`
+                    : `<div class="track-count">暂无记录</div>`;
+                const div = document.createElement("div");
+                div.className = "track-item";
+                div.innerHTML = `
+                    <div style="flex:1">
+                        <div class="track-text">
+                            ${escapeHTML(item.name)}
+                            <span class="count-badge neg-count">${count} 次</span>
+                        </div>
+                        ${lastTime}
+                    </div>
+                    <div class="track-actions">
+                        <button class="btn-plus" onclick="addNegativeRecord('${item.id}')">+1</button>
+                        <button class="btn-undo" onclick="undoNegativeRecord('${item.id}')" ${count===0?"disabled style='opacity:0.4;cursor:not-allowed'":""}>撤销</button>
+                        <span class="track-del" onclick="delNegativeBehavior('${item.id}')">✕</span>
+                    </div>
+                `;
+                box.appendChild(div);
+            });
+        }
+
+        // ========== 原有功能：设置、导出导入 ==========
+        function clearAllCache(){
+            const ok = confirm("⚠️确定清空本工具的全部数据？标签、记录、任务追踪都会删除，不影响其他网站的数据。");
+            if(!ok) return;
+            ["mainLabelList","subLabelList","timeRecords","todoList","calendarEvents","dailyTasks","positiveTasks","negativeBehaviors"].forEach(k=>localStorage.removeItem(k));
+            selectedMain = null;
+            selectedSub = null;
+            refreshAll();
+            alert("✅ 浏览器本地缓存已清空！");
+        }
+        function openSettings(){ document.getElementById("settingsOverlay").style.display = "flex"; }
+        function closeSettings(){ document.getElementById("settingsOverlay").style.display = "none"; }
+
+        function exportData(){
+            const data = {
+                mainLabels: loadMainList(),
+                subLabels: loadSubList(),
+                records: loadLogs(),
+                calendarEvents: loadCalendarEvents(),
+                dailyTasks: loadDailyTasks(),
+                positiveTasks: loadPositiveTasks(),
+                negativeBehaviors: loadNegativeBehaviors(),
+                exportTime: new Date().toLocaleString()
+            };
+            const blob = new Blob([JSON.stringify(data,null,2)], {type:"application/json"});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "时间块_行为追踪备份.json";
+            a.click();
+            setTimeout(()=>URL.revokeObjectURL(url), 1000);
+            alert("✅ 导出成功！");
+        }
+        function importData(fileInput){
+            const file = fileInput.files[0];
+            if(!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e){
+                try{
+                    const data = JSON.parse(e.target.result);
+                    if(!data || typeof data !== "object" || Array.isArray(data)) throw new Error("备份文件格式不正确");
+                    const ok = confirm("⚠️导入将覆盖本工具的全部数据！确定吗？");
+                    if(!ok) return;
+                    saveMainList(data.mainLabels || defaultMainLabels);
+                    saveSubList(data.subLabels || defaultSubLabels);
+                    saveLogs(data.records || []);
+                    saveCalendarEvents(data.calendarEvents || []);
+                    if(data.dailyTasks) saveDailyTasks(data.dailyTasks.tasks || data.dailyTasks);
+                    if(data.positiveTasks) savePositiveTasks(data.positiveTasks);
+                    if(data.negativeBehaviors) saveNegativeBehaviors(data.negativeBehaviors);
+                    selectedMain = null; selectedSub = null;
+                    refreshAll();
+                    alert("✅ 导入完成！");
+                }catch(err){
+                    alert("❌读取失败："+err.message);
+                }
+            };
+            reader.readAsText(file);
+            fileInput.value = "";
+        }
+
+        // ========== 原有功能：Tab切换、日期 ==========
+        function switchTab(tab){
+            const panels = {time:document.getElementById("panel-time"), calendar:document.getElementById("panel-calendar"), note:document.getElementById("panel-note")};
+            document.querySelectorAll(".tab").forEach(el=>el.classList.remove("active"));
+            Object.values(panels).forEach(el=>el.classList.add("hide"));
+            panels[tab].classList.remove("hide");
+            document.querySelectorAll(".tab")[{time:0,calendar:1,note:2}[tab]].classList.add("active");
+            if(tab==="calendar") renderWeekCalendar();
+            if(tab==="note"){
+                renderDailyTasks();
+                renderPositiveTasks();
+                renderNegativeBehaviors();
+            }
+        }
+        function setDateInput(){
+            const y = viewDate.getFullYear();
+            const m = String(viewDate.getMonth()+1).padStart(2,"0");
+            const d = String(viewDate.getDate()).padStart(2,"0");
+            document.getElementById("dateInput").value = `${y}-${m}-${d}`;
+        }
+        function onDateChange(){
+            const val = document.getElementById("dateInput").value;
+            if(!val) return;
+            const parsed = new Date(val + "T00:00:00");
+            if(Number.isNaN(parsed.getTime())) return;
+            viewDate = parsed;
+            refreshAll();
+        }
+        function prevDay(){ viewDate.setDate(viewDate.getDate()-1); setDateInput(); refreshAll(); }
+        function nextDay(){ viewDate.setDate(viewDate.getDate()+1); setDateInput(); refreshAll(); }
+        function getDayRange(dateObj){
+            const start = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate(), 0,0,0,0);
+            const end = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate(),23,59,59,999);
+            return {startMs: start.getTime(), endMs: end.getTime()};
+        }
+
+        // ========== 原有功能：主记录弹窗 ==========
+        function openMainRecordModal(){
+            calendarMode = false;
+            document.getElementById("calendarDurationRow").style.display = "none";
+            document.getElementById("recordTimeLabel").textContent = "记录时刻（不填写则使用当前时间）";
+            document.getElementById("mainRecordOverlay").style.display = "flex";
+            refreshSelectButtonsAndTip();
+        }
+        function openCalendarEventModal(dateObj){
+            calendarMode = true;
+            pendingCalendarStart = new Date(dateObj);
+            selectedMain = null; selectedSub = null;
+            document.getElementById("recordHourInput").value = String(dateObj.getHours()).padStart(2,"0");
+            document.getElementById("recordMinuteInput").value = String(dateObj.getMinutes()).padStart(2,"0");
+            document.getElementById("calendarDurationRow").style.display = "flex";
+            document.getElementById("recordTimeLabel").textContent = "事件开始时间";
+            document.querySelector("#mainRecordOverlay h3").textContent = "📅 添加日历事件";
+            document.getElementById("mainRecordOverlay").style.display = "flex";
+            refreshSelectButtonsAndTip();
+        }
+        function closeMainRecordModal(){
+            document.getElementById("mainRecordOverlay").style.display = "none";
+            document.querySelector("#mainRecordOverlay h3").textContent = "📌 添加记录";
+            calendarMode = false;
+        }
+        function refreshSelectButtonsAndTip(){
+            const btnMain = document.getElementById("btnPickItem");
+            const btnSub = document.getElementById("btnPickSub");
+            const tip = document.getElementById("subTip");
+            btnMain.innerText = selectedMain ? `● ${selectedMain.name}` : "选择主标签";
+            btnSub.disabled = false;
+            tip.textContent = "可自由选择副标签";
+            btnSub.innerText = selectedSub ? `● ${selectedSub.name}` : "选择副标签";
+        }
+        function saveMainRecord(){
+            if(!selectedMain){ alert("请先选择主标签！"); return; }
+            const hourText = document.getElementById("recordHourInput").value.trim();
+            const minuteText = document.getElementById("recordMinuteInput").value.trim();
+            if(Boolean(hourText) !== Boolean(minuteText)){
+                alert("小时和分钟请都填写，或都留空使用当前时间。"); return;
+            }
+            let recDate;
+            if(hourText && minuteText){
+                const h = Number(hourText), m = Number(minuteText);
+                if(!/^\d{1,2}$/.test(hourText) || !/^\d{1,2}$/.test(minuteText) || h>23 || m>59){
+                    alert("时间格式不正确：小时为 00–23，分钟为 00–59。"); return;
+                }
+                recDate = calendarMode && pendingCalendarStart ? new Date(pendingCalendarStart) : new Date(viewDate);
+                recDate.setHours(h, m, 0, 0);
+            }else{
+                const now = new Date();
+                const isViewingToday = viewDate.getFullYear()===now.getFullYear() && viewDate.getMonth()===now.getMonth() && viewDate.getDate()===now.getDate();
+                if(calendarMode && pendingCalendarStart) recDate = new Date(pendingCalendarStart);
+                else {
+                    recDate = isViewingToday ? now : new Date(viewDate);
+                    if(!isViewingToday) recDate.setHours(now.getHours(), now.getMinutes(), 0, 0);
+                }
+            }
+            if(calendarMode){
+                const duration = Number(document.getElementById("calendarDuration").value) || 50;
+                const events = loadCalendarEvents();
+                events.push({
+                    id: genId(),
+                    mainName:selectedMain.name, mainColor:selectedMain.color,
+                    subName:selectedSub ? selectedSub.name : "", subColor:selectedSub ? selectedSub.color : "",
+                    start:recDate.getTime(), end:recDate.getTime()+duration*60000
+                });
+                saveCalendarEvents(events);
+                selectedMain=null; selectedSub=null;
+                document.getElementById("recordHourInput").value="";
+                document.getElementById("recordMinuteInput").value="";
+                closeMainRecordModal();
+                renderWeekCalendar();
+                return;
+            }
+            const rec = {
+                id: genId(),
+                mainName: selectedMain.name,
+                mainColor: selectedMain.color,
+                subName: selectedSub ? selectedSub.name : "",
+                subColor: selectedSub ? selectedSub.color : "",
+                timestamp: recDate.getTime(),
+                displayTime: recDate.toLocaleString()
+            };
+            let logs = loadLogs();
+            logs.push(rec);
+            saveLogs(logs);
+            selectedMain = null; selectedSub = null;
+            document.getElementById("recordHourInput").value = "";
+            document.getElementById("recordMinuteInput").value = "";
+            closeMainRecordModal();
+            refreshAll();
+        }
+
+        // ========== 原有功能：标签弹窗 ==========
+        function openLabelModal(type){
+            currentLabelType = type;
+            document.getElementById("labelModalTitle").innerText = type === "main" ? "选择主标签" : "选择副标签";
+            renderLabelList();
+            document.getElementById("labelSelectOverlay").style.display = "flex";
+        }
+        function closeLabelModal(){ document.getElementById("labelSelectOverlay").style.display = "none"; }
+        function getCurrentLabelList(){
+            return currentLabelType === "main" ? loadMainList() : loadSubList();
+        }
+        function persistCurrentLabelList(list){
+            if(currentLabelType === "main") saveMainList(list); else saveSubList(list);
+        }
+        function makeColorPalette(initialColor, onPick){
+            const palette = document.createElement("div");
+            palette.className = "palette-wrap";
+            LABEL_PALETTE.forEach(hex=>{
+                const swatch = document.createElement("button");
+                swatch.type = "button";
+                swatch.className = "palette-swatch" + (hex.toLowerCase()===String(initialColor).toLowerCase()?" selected":"");
+                swatch.style.backgroundColor = hex;
+                swatch.title = hex;
+                swatch.setAttribute("aria-label", `选择颜色 ${hex}`);
+                swatch.addEventListener("click", e=>{ e.stopPropagation(); onPick(hex); palette.querySelectorAll(".palette-swatch").forEach(b=>b.classList.remove("selected")); swatch.classList.add("selected"); });
+                palette.appendChild(swatch);
+            });
+            return palette;
+        }
+        function renderLabelList(){
+            const container = document.getElementById("labelListContainer");
+            container.innerHTML = "";
+            const list = getCurrentLabelList();
+            list.forEach((it, idx)=>{
+                const row = document.createElement("div");
+                row.className = "item-line";
+                const color = document.createElement("button");
+                color.type = "button";
+                color.className = "color-block";
+                color.style.backgroundColor = safeColor(it.color, "#60a5fa");
+                color.title = "点击选择预设颜色";
+                const palette = makeColorPalette(it.color, hex=>{
+                    const arr = getCurrentLabelList();
+                    if(!arr[idx]) return;
+                    arr[idx].color = hex;
+                    persistCurrentLabelList(arr);
+                    color.style.backgroundColor = hex;
+                    if(currentLabelType === "main" && selectedMain?.name === it.name) selectedMain = {...selectedMain, color:hex};
+                    if(currentLabelType === "sub" && selectedSub?.name === it.name) selectedSub = {...selectedSub, color:hex};
+                    refreshSelectButtonsAndTip();
+                    drawClock();
+                });
+                color.addEventListener("click", e=>{ e.stopPropagation(); palette.classList.toggle("show"); });
+
+                const name = document.createElement("button");
+                name.type = "button";
+                name.className = "item-name-text";
+                name.textContent = it.name;
+                name.title = "单击选择标签，双击修改名称";
+                name.addEventListener("click", e=>{
+                    e.stopPropagation();
+                    if(currentLabelType === "main") selectedMain = {...it};
+                    else selectedSub = {...it};
+                    container.querySelectorAll(".item-line").forEach(el=>el.classList.remove("is-selected"));
+                    row.classList.add("is-selected");
+                    refreshSelectButtonsAndTip();
+                });
+                name.addEventListener("dblclick", e=>{
+                    e.stopPropagation();
+                    const oldName = it.name;
+                    const next = prompt("修改标签名称：", oldName);
+                    if(next === null) return;
+                    const trimmed = next.trim();
+                    if(!trimmed){ alert("标签名称不能为空！"); return; }
+                    const arr = getCurrentLabelList();
+                    if(arr.some((x,i)=>i!==idx && x.name.trim().toLowerCase()===trimmed.toLowerCase())){
+                        alert("该标签名称已存在！"); return;
+                    }
+                    if(!arr[idx]) return;
+                    arr[idx].name = trimmed;
+                    persistCurrentLabelList(arr);
+                    if(currentLabelType === "main" && selectedMain?.name === oldName) selectedMain = {...selectedMain, name:trimmed};
+                    if(currentLabelType === "sub" && selectedSub?.name === oldName) selectedSub = {...selectedSub, name:trimmed};
+                    refreshSelectButtonsAndTip();
+                    renderLabelList();
+                });
+
+                const del = document.createElement("span");
+                del.className = "item-del-x";
+                del.textContent = "✕";
+                del.title = "删除标签";
+                del.addEventListener("click", e=>{
+                    e.stopPropagation();
+                    if(!confirm(`确定删除标签“${it.name}”吗？`)) return;
+                    const arr = getCurrentLabelList();
+                    arr.splice(idx,1);
+                    persistCurrentLabelList(arr);
+                    if(currentLabelType === "main" && selectedMain?.name === it.name) selectedMain=null;
+                    if(currentLabelType === "sub" && selectedSub?.name === it.name) selectedSub=null;
+                    renderLabelList();
+                    refreshSelectButtonsAndTip();
+                });
+
+                row.addEventListener("click", e=>{
+                    if(e.target === color || e.target === name || e.target === del) return;
+                    if(currentLabelType === "main") selectedMain = {...it};
+                    else selectedSub = {...it};
+                    refreshSelectButtonsAndTip();
+                    closeLabelModal();
+                });
+                row.append(color,name,del);
+                container.appendChild(row);
+                container.appendChild(palette);
+            });
+
+            // 新增标签行
+            const addRow = document.createElement("div");
+            addRow.className = "inline-add-row";
+            const input = document.createElement("input");
+            input.type = "text";
+            input.id = "addNameInput";
+            input.placeholder = "新增标签名称";
+            input.maxLength = 30;
+            let newLabelColor = "#60a5fa";
+            const picker = document.createElement("button");
+            picker.type = "button";
+            picker.className = "color-block";
+            picker.style.backgroundColor = newLabelColor;
+            picker.dataset.color = newLabelColor;
+            const addPalette = makeColorPalette(newLabelColor, hex=>{
+                newLabelColor = hex;
+                picker.dataset.color = hex;
+                picker.style.backgroundColor = hex;
+            });
+            picker.addEventListener("click", ()=>addPalette.classList.toggle("show"));
+            const add = document.createElement("button");
+            add.type = "button";
+            add.textContent = "＋ 添加";
+            add.addEventListener("click", addNewLabel);
+            input.addEventListener("keydown", e=>{ if(e.key === "Enter"){ e.preventDefault(); addNewLabel(); } });
+            addRow.append(input,picker,add);
+            container.appendChild(addRow);
+            container.appendChild(addPalette);
+        }
+        function addNewLabel(){
+            const input = document.getElementById("addNameInput");
+            if(!input) return;
+            const name = input.value.trim();
+            const color = document.querySelector("#labelListContainer .inline-add-row .color-block")?.dataset.color || "#60a5fa";
+            if(!name){ alert("名称不能为空！"); input.focus(); return; }
+            const arr = getCurrentLabelList();
+            if(arr.some(x=>x.name.trim().toLowerCase()===name.toLowerCase())){
+                alert("该标签名称已存在！"); input.focus(); return;
+            }
+            arr.push({name,color});
+            persistCurrentLabelList(arr);
+            renderLabelList();
+            document.getElementById("addNameInput")?.focus();
+        }
+
+        // ========== 原有功能：记录列表、时钟 ==========
+        function deleteOneRecord(key){
+            if(!confirm("确定删除这条记录？")) return;
+            let logs = loadLogs();
+            logs = logs.filter(r=> !(r.id === key || (!r.id && String(r.timestamp) === String(key))));
+            saveLogs(logs);
+            refreshAll();
+        }
+        function getTodayLogs(){
+            const {startMs, endMs} = getDayRange(viewDate);
+            const all = loadLogs();
+            return all.filter(r => r.timestamp >= startMs && r.timestamp <= endMs)
+                     .sort((a,b)=>a.timestamp - b.timestamp);
+        }
+        function renderLogList(){
+            const box = document.getElementById("logBox");
+            box.innerHTML = "";
+            const todayLogs = getTodayLogs();
+            if(todayLogs.length === 0){
+                box.innerHTML = `<div class="empty-tip">本日暂无记录</div>`;
+                return;
+            }
+            const rev = [...todayLogs].reverse();
+            rev.forEach(r=>{
+                const div = document.createElement("div");
+                div.className = "log-item";
+                let showText = r.mainName;
+                if(r.subName) showText += ` · ${r.subName}`;
+                const d = new Date(r.timestamp);
+                const timeStr = `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+                div.innerHTML = `
+                    <span class="log-name">
+                        <i class="color-dot" style="background:${safeColor(r.mainColor)}"></i>
+                        <div>
+                            <div>${escapeHTML(showText)}</div>
+                            <div class="log-time">${timeStr}</div>
+                        </div>
+                    </span>
+                    <span class="log-del" role="button" tabindex="0" aria-label="删除记录" onclick="deleteOneRecord('${escapeHTML(r.id || r.timestamp)}')">✕</span>
+                `;
+                box.appendChild(div);
+            })
+        }
+        function drawClock(){
+            ctx.clearRect(0,0,340,340);
+            const cx = 170, cy = 170;
+            const outerR = 140, innerR = 122;
+            ctx.beginPath();
+            ctx.arc(cx,cy,outerR,0,Math.PI*2);
+            ctx.fillStyle="#334155";
+            ctx.fill();
+
+            const now = new Date();
+            const viewingToday = viewDate.getFullYear()===now.getFullYear() && viewDate.getMonth()===now.getMonth() && viewDate.getDate()===now.getDate();
+            if(viewingToday){
+                const totalMin = now.getHours()*60 + now.getMinutes();
+                const angle = (totalMin/(24*60)) * Math.PI * 2 - Math.PI/2;
+                ctx.beginPath();
+                ctx.moveTo(cx,cy);
+                ctx.arc(cx,cy,outerR,-Math.PI/2,angle);
+                ctx.closePath();
+                ctx.fillStyle="rgba(37,99,235,0.72)";
+                ctx.fill();
+            }
+
+            for(let h=0;h<24;h++){
+                const rad = (h/24)*Math.PI*2 - Math.PI/2;
+                const x1 = cx + outerR * Math.cos(rad);
+                const y1 = cy + outerR * Math.sin(rad);
+                const x2 = cx + innerR * Math.cos(rad);
+                const y2 = cy + innerR * Math.sin(rad);
+                ctx.beginPath();
+                ctx.moveTo(x1,y1);
+                ctx.lineTo(x2,y2);
+                ctx.strokeStyle="#e2e8f0";
+                ctx.lineWidth=2;
+                ctx.stroke();
+                const txtR = 105;
+                const tx = cx + txtR * Math.cos(rad);
+                const ty = cy + txtR * Math.sin(rad);
+                ctx.fillStyle="#f1f5f9";
+                ctx.font="bold 11px sans-serif";
+                ctx.textAlign="center";
+                ctx.textBaseline="middle";
+                ctx.fillText(String(h),tx,ty);
+            }
+
+            const {startMs,endMs} = getDayRange(viewDate);
+            getTodayLogs().forEach(rec=>{
+                const d = new Date(rec.timestamp);
+                const minute = d.getHours()*60+d.getMinutes();
+                const rad = minute/(24*60)*Math.PI*2-Math.PI/2;
+                const x1=cx+innerR*Math.cos(rad), y1=cy+innerR*Math.sin(rad);
+                const x2=cx+(outerR+3)*Math.cos(rad), y2=cy+(outerR+3)*Math.sin(rad);
+                ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2);
+                ctx.strokeStyle=safeColor(rec.mainColor,"#38bdf8"); ctx.lineWidth=3; ctx.stroke();
+            });
+
+            const latest = getTodayLogs().filter(r=>r.timestamp <= (viewingToday ? now.getTime() : endMs)).slice(-1)[0];
+            const display = viewingToday ? now : (latest ? new Date(latest.timestamp) : null);
+            document.getElementById("nowTime").innerText = display
+                ? `${String(display.getHours()).padStart(2,"0")}:${String(display.getMinutes()).padStart(2,"0")}` : "--:--";
+            document.getElementById("currentTip").innerText = latest ? `最近：${latest.mainName}${latest.subName ? " · "+latest.subName : ""}` : (viewingToday ? "等待记录" : "当日暂无记录");
+        }
+
+        // 时间输入优化
+        const hourInput = document.getElementById("recordHourInput");
+        const minuteInput = document.getElementById("recordMinuteInput");
+        [hourInput, minuteInput].forEach((el, index)=>{
+            el.addEventListener("input", ()=>{
+                el.value = el.value.replace(/\D/g, "").slice(0,2);
+                if(el.value.length===2 && index===0) minuteInput.focus();
+            });
+            el.addEventListener("keydown", e=>{
+                if(e.key==="Backspace" && !el.value && index===1) hourInput.focus();
+            });
+        });
+
+        // ========== 原有功能：周日历 ==========
+        function startOfWeek(date){
+            const d = new Date(date.getFullYear(),date.getMonth(),date.getDate());
+            d.setDate(d.getDate() - ((d.getDay()+6)%7));
+            d.setHours(0,0,0,0);
+            return d;
+        }
+        function changeWeek(offset){
+            calendarStartDate.setDate(calendarStartDate.getDate()+offset*7);
+            renderWeekCalendar();
+        }
+        function goThisWeek(){ calendarStartDate = new Date(); renderWeekCalendar(); }
+        function renderWeekCalendar(){
+            const grid=document.getElementById("weekGrid");
+            if(!grid) return;
+            const monday=startOfWeek(calendarStartDate);
+            const sunday=new Date(monday); sunday.setDate(sunday.getDate()+6);
+            const fmt=d=>`${d.getMonth()+1}/${d.getDate()}`;
+            document.getElementById("weekRange").textContent=`${monday.getFullYear()}年 ${fmt(monday)} – ${fmt(sunday)}`;
+            grid.innerHTML="";
+            const corner=document.createElement("div"); corner.className="week-head time-head"; corner.textContent="时间"; grid.appendChild(corner);
+            const days=[];
+            for(let i=0;i<7;i++){
+                const d=new Date(monday); d.setDate(d.getDate()+i); days.push(d);
+                const head=document.createElement("div"); head.className="week-head"+(sameDay(d,new Date())?" today":"");
+                head.innerHTML=`${["周一","周二","周三","周四","周五","周六","周日"][i]}<br>${fmt(d)}`;
+                grid.appendChild(head);
+            }
+            const firstHour=7, lastHour=23, cellHeight=64;
+            const events=loadCalendarEvents();
+            for(let h=firstHour;h<lastHour;h++){
+                const label=document.createElement("div"); label.className="time-label";
+                label.innerHTML=`<strong>${String(h).padStart(2,"0")}:00</strong><span>${h+1}:00</span>`;
+                grid.appendChild(label);
+                days.forEach(day=>{
+                    const cell=document.createElement("div"); cell.className="time-cell";
+                    cell.dataset.day=day.toISOString(); cell.dataset.hour=h;
+                    cell.addEventListener("click",()=>{
+                        const dt=new Date(day); dt.setHours(h,0,0,0); openCalendarEventModal(dt);
+                    });
+                    const cellStart=new Date(day); cellStart.setHours(h,0,0,0);
+                    const cellEnd=new Date(day); cellEnd.setHours(h+1,0,0,0);
+                    events.filter(ev=>ev.start<cellEnd.getTime() && ev.end>cellStart.getTime()).forEach(ev=>{
+                        if(ev.start>=cellStart.getTime() && ev.start<cellEnd.getTime()){
+                            const block=document.createElement("div"); block.className="calendar-event";
+                            const mins=(ev.end-ev.start)/60000;
+                            block.style.height=`${Math.max(38,mins/60*cellHeight-6)}px`;
+                            block.style.background=safeColor(ev.mainColor,"#60a5fa");
+                            const s=new Date(ev.start), e=new Date(ev.end);
+                            block.innerHTML=`<strong>${escapeHTML(ev.mainName)}</strong>${ev.subName?`<small>${escapeHTML(ev.subName)}</small>`:""}<small>${String(s.getHours()).padStart(2,"0")}:${String(s.getMinutes()).padStart(2,"0")}–${String(e.getHours()).padStart(2,"0")}:${String(e.getMinutes()).padStart(2,"0")}</small>`;
+                            block.addEventListener("click",e=>{
+                                e.stopPropagation();
+                                if(confirm(`「${ev.mainName}」\n${s.toLocaleString()}\n确定删除此日历事件吗？`)){
+                                    saveCalendarEvents(loadCalendarEvents().filter(x=>x.id!==ev.id));
+                                    renderWeekCalendar();
+                                }
+                            });
+                            cell.appendChild(block);
+                        }
+                    });
+                    grid.appendChild(cell);
+                });
+            }
+        }
+        function sameDay(a,b){ return a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && a.getDate()===b.getDate(); }
+
+        // ========== 全局刷新与初始化 ==========
+        function refreshAll(){
+            setDateInput();
+            renderLogList();
+            drawClock();
+            refreshSelectButtonsAndTip();
+            if(!document.getElementById("panel-calendar").classList.contains("hide")) renderWeekCalendar();
+        }
+
+        // 回车快捷添加
+        document.getElementById("dailyInput").addEventListener("keydown", e=>{ if(e.key==="Enter") addDailyTask(); });
+        document.getElementById("positiveInput").addEventListener("keydown", e=>{ if(e.key==="Enter") addPositiveTask(); });
+        document.getElementById("negativeInput").addEventListener("keydown", e=>{ if(e.key==="Enter") addNegativeBehavior(); });
+
+        // 点击遮罩关闭弹窗
+        ["settingsOverlay","mainRecordOverlay","labelSelectOverlay"].forEach(id=>{
+            const overlay=document.getElementById(id);
+            overlay.addEventListener("click", e=>{
+                if(e.target!==overlay) return;
+                if(id==="mainRecordOverlay") closeMainRecordModal();
+                else overlay.style.display="none";
+            });
+        });
+
+        calendarStartDate = new Date();
+        refreshAll();
+        setInterval(drawClock,60000);
+    </script>
+</body>
+</html>

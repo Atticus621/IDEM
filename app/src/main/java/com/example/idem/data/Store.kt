@@ -1,0 +1,293 @@
+package com.example.idem.data
+
+import android.content.Context
+import com.example.idem.util.Dates
+import org.json.JSONArray
+import org.json.JSONObject
+
+class Store(context: Context) {
+    private val prefs = context.getSharedPreferences("time_block_store", Context.MODE_PRIVATE)
+
+    private fun get(key: String): String? = prefs.getString(key, null)
+    private fun put(key: String, value: String) {
+        prefs.edit().putString(key, value).apply()
+    }
+
+    fun clearAll() {
+        prefs.edit().clear().apply()
+    }
+
+    // ---------- serializers ----------
+    fun labelsToJson(list: List<Label>): JSONArray {
+        val arr = JSONArray()
+        list.forEach { arr.put(JSONObject().put("name", it.name).put("color", it.color)) }
+        return arr
+    }
+
+    fun recordsToJson(list: List<TimeRecord>): JSONArray {
+        val arr = JSONArray()
+        list.forEach {
+            arr.put(
+                JSONObject()
+                    .put("id", it.id)
+                    .put("mainName", it.mainName)
+                    .put("mainColor", it.mainColor)
+                    .put("subName", it.subName)
+                    .put("subColor", it.subColor)
+                    .put("timestamp", it.timestamp)
+                    .put("displayTime", it.displayTime)
+            )
+        }
+        return arr
+    }
+
+    fun eventsToJson(list: List<CalendarEvent>): JSONArray {
+        val arr = JSONArray()
+        list.forEach {
+            arr.put(
+                JSONObject()
+                    .put("id", it.id)
+                    .put("mainName", it.mainName)
+                    .put("mainColor", it.mainColor)
+                    .put("subName", it.subName)
+                    .put("subColor", it.subColor)
+                    .put("start", it.start)
+                    .put("end", it.end)
+            )
+        }
+        return arr
+    }
+
+    fun tasksToJson(list: List<DailyTask>): JSONArray {
+        val arr = JSONArray()
+        list.forEach { arr.put(JSONObject().put("id", it.id).put("name", it.name).put("done", it.done)) }
+        return arr
+    }
+
+    fun positiveToJson(list: List<PositiveTask>): JSONArray {
+        val arr = JSONArray()
+        list.forEach {
+            val o = JSONObject()
+                .put("id", it.id)
+                .put("name", it.name)
+                .put("done", it.done)
+                .put("createTime", it.createTime)
+            if (it.finishTime != null) o.put("finishTime", it.finishTime) else o.put("finishTime", JSONObject.NULL)
+            arr.put(o)
+        }
+        return arr
+    }
+
+    fun negativeToJson(list: List<NegativeBehavior>): JSONArray {
+        val arr = JSONArray()
+        list.forEach {
+            val recs = JSONArray()
+            it.records.forEach { r -> recs.put(JSONObject().put("time", r)) }
+            arr.put(JSONObject().put("id", it.id).put("name", it.name).put("records", recs))
+        }
+        return arr
+    }
+
+    // ---------- parsers ----------
+    fun parseLabels(arr: JSONArray?): List<Label> {
+        if (arr == null) return emptyList()
+        return buildList {
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val name = o.optString("name")
+                if (name.isEmpty()) continue
+                add(Label(name, o.optString("color", "#64748b")))
+            }
+        }
+    }
+
+    fun parseRecords(arr: JSONArray?): List<TimeRecord> {
+        if (arr == null) return emptyList()
+        return buildList {
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val ts = o.optLong("timestamp", -1L)
+                if (ts < 0) continue
+                val rawId = o.optString("id")
+                val id = if (rawId.matches(Regex("^[A-Za-z0-9_-]+$"))) rawId else "legacy-$ts-$i"
+                add(
+                    TimeRecord(
+                        id = id,
+                        mainName = o.optString("mainName"),
+                        mainColor = o.optString("mainColor", "#64748b"),
+                        subName = o.optString("subName"),
+                        subColor = o.optString("subColor"),
+                        timestamp = ts,
+                        displayTime = o.optString("displayTime")
+                    )
+                )
+            }
+        }
+    }
+
+    fun parseEvents(arr: JSONArray?): List<CalendarEvent> {
+        if (arr == null) return emptyList()
+        return buildList {
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val start = o.optLong("start", -1L)
+                val end = o.optLong("end", -1L)
+                if (start < 0 || end < 0 || end <= start) continue
+                add(
+                    CalendarEvent(
+                        id = o.optString("id"),
+                        mainName = o.optString("mainName"),
+                        mainColor = o.optString("mainColor", "#64748b"),
+                        subName = o.optString("subName"),
+                        subColor = o.optString("subColor"),
+                        start = start,
+                        end = end
+                    )
+                )
+            }
+        }
+    }
+
+    fun parseTasks(arr: JSONArray?): List<DailyTask> {
+        if (arr == null) return emptyList()
+        return buildList {
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val name = o.optString("name")
+                if (name.isEmpty()) continue
+                add(DailyTask(o.optString("id"), name, o.optBoolean("done", false)))
+            }
+        }
+    }
+
+    fun parsePositive(arr: JSONArray?): List<PositiveTask> {
+        if (arr == null) return emptyList()
+        return buildList {
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val name = o.optString("name")
+                if (name.isEmpty()) continue
+                val ft = if (o.isNull("finishTime")) null else o.optLong("finishTime", 0L)
+                add(
+                    PositiveTask(
+                        id = o.optString("id"),
+                        name = name,
+                        done = o.optBoolean("done", false),
+                        createTime = o.optLong("createTime", 0L),
+                        finishTime = if (ft == 0L) null else ft
+                    )
+                )
+            }
+        }
+    }
+
+    fun parseNegative(arr: JSONArray?): List<NegativeBehavior> {
+        if (arr == null) return emptyList()
+        return buildList {
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val name = o.optString("name")
+                if (name.isEmpty()) continue
+                val recsArr = o.optJSONArray("records")
+                val records = buildList {
+                    if (recsArr != null) {
+                        for (j in 0 until recsArr.length()) {
+                            val r = recsArr.optJSONObject(j) ?: continue
+                            val t = r.optLong("time", -1L)
+                            if (t >= 0) add(t)
+                        }
+                    }
+                }
+                add(NegativeBehavior(o.optString("id"), name, records))
+            }
+        }
+    }
+
+    // ---------- load / save ----------
+    fun loadMainLabels(): List<Label> = loadLabels("mainLabelList", Defaults.mainLabels)
+    fun saveMainLabels(list: List<Label>) = put("mainLabelList", labelsToJson(list).toString())
+
+    fun loadSubLabels(): List<Label> = loadLabels("subLabelList", Defaults.subLabels)
+    fun saveSubLabels(list: List<Label>) = put("subLabelList", labelsToJson(list).toString())
+
+    private fun loadLabels(key: String, fallback: List<Label>): List<Label> {
+        val raw = get(key) ?: return fallback
+        return try {
+            parseLabels(JSONArray(raw)).ifEmpty { fallback }
+        } catch (e: Exception) {
+            fallback
+        }
+    }
+
+    fun loadRecords(): List<TimeRecord> {
+        val raw = get("timeRecords") ?: return emptyList()
+        return try {
+            parseRecords(JSONArray(raw))
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    fun saveRecords(list: List<TimeRecord>) = put("timeRecords", recordsToJson(list).toString())
+
+    fun loadCalendarEvents(): List<CalendarEvent> {
+        val raw = get("calendarEvents") ?: return emptyList()
+        return try {
+            parseEvents(JSONArray(raw))
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    fun saveCalendarEvents(list: List<CalendarEvent>) = put("calendarEvents", eventsToJson(list).toString())
+
+    fun loadDailyTasks(): List<DailyTask> {
+        val raw = get("dailyTasks")
+        val today = Dates.todayStr()
+        var lastReset = ""
+        var tasks: List<DailyTask> = emptyList()
+        if (raw != null) {
+            try {
+                val o = JSONObject(raw)
+                lastReset = o.optString("lastReset")
+                tasks = parseTasks(o.optJSONArray("tasks"))
+            } catch (e: Exception) {
+                tasks = emptyList()
+            }
+        }
+        return if (lastReset != today) {
+            val reset = tasks.map { it.copy(done = false) }
+            saveDailyTasks(reset)
+            reset
+        } else {
+            tasks
+        }
+    }
+
+    fun saveDailyTasks(tasks: List<DailyTask>) {
+        val o = JSONObject().put("lastReset", Dates.todayStr()).put("tasks", tasksToJson(tasks))
+        put("dailyTasks", o.toString())
+    }
+
+    fun loadPositiveTasks(): List<PositiveTask> {
+        val raw = get("positiveTasks") ?: return emptyList()
+        return try {
+            parsePositive(JSONArray(raw))
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    fun savePositiveTasks(list: List<PositiveTask>) = put("positiveTasks", positiveToJson(list).toString())
+
+    fun loadNegativeBehaviors(): List<NegativeBehavior> {
+        val raw = get("negativeBehaviors") ?: return emptyList()
+        return try {
+            parseNegative(JSONArray(raw))
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    fun saveNegativeBehaviors(list: List<NegativeBehavior>) = put("negativeBehaviors", negativeToJson(list).toString())
+}
