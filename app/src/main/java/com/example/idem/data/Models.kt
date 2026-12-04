@@ -1,6 +1,10 @@
 package com.example.idem.data
 
-data class Label(val name: String, val color: String)
+/**
+ * A label. [parent] is empty for main labels and holds the owning main
+ * label's name for sub-labels.
+ */
+data class Label(val name: String, val color: String, val parent: String = "")
 
 data class TimeRecord(
     val id: String,
@@ -38,6 +42,27 @@ data class NegativeBehavior(
     val records: List<Long> // record times
 )
 
+/** App + persisted-data version metadata. */
+object AppInfo {
+    /** Human-facing app version, kept in sync with build.gradle.kts. */
+    const val VERSION = "2.2.0"
+
+    /**
+     * Current persisted/backup data schema.
+     * Increment this whenever the JSON layout changes, and add a migration
+     * in Store / AppState.importJson so older backups keep working.
+     *
+     * History:
+     *  1 - initial flat format (labels, records, events, tasks, behaviors)
+     *  2 - adds schemaVersion + appVersion to exports, record-id fallback,
+     *      tolerant numeric or object negative-behavior records.
+     *  3 - sub-labels gain a `parent` field pointing at their main label.
+     *      Missing parents load as "" and appear as "Unassigned" so old
+     *      data can be linked from the UI without loss.
+     */
+    const val SCHEMA_VERSION = 3
+}
+
 object Defaults {
     val palette = listOf(
         "#ef4444", "#f97316", "#f59e0b", "#eab308", "#84cc16", "#22c55e", "#10b981", "#14b8a6",
@@ -46,17 +71,27 @@ object Defaults {
     )
 
     val mainLabels = listOf(
-        Label("睡觉", "#888888"),
-        Label("看手机", "#f87171"),
-        Label("学习", "#3b82f6"),
-        Label("吃饭", "#facc15"),
-        Label("运动", "#22c55e")
+        Label("Sleep", "#888888"),
+        Label("Phone", "#f87171"),
+        Label("Study", "#3b82f6"),
+        Label("Meals", "#facc15"),
+        Label("Exercise", "#22c55e"),
+        Label("Rest", "#a78bfa")
     )
 
+    /** Each sub-label belongs to exactly one main label via [Label.parent]. */
     val subLabels = listOf(
-        Label("上课", "#93c5fd"),
-        Label("刷题", "#2563eb"),
-        Label("休息", "#c4b5fd"),
-        Label("通勤", "#fde68a")
+        Label("Nap", "#93c5fd", "Sleep"),
+        Label("Social", "#fca5a5", "Phone"),
+        Label("Videos", "#fca5a5", "Phone"),
+        Label("Class", "#93c5fd", "Study"),
+        Label("Practice", "#2563eb", "Study"),
+        Label("Breakfast", "#fde68a", "Meals"),
+        Label("Lunch", "#fde68a", "Meals"),
+        Label("Dinner", "#fde68a", "Meals"),
+        Label("Gym", "#86efac", "Exercise"),
+        Label("Cardio", "#22c55e", "Exercise"),
+        Label("Break", "#c4b5fd", "Rest"),
+        Label("Walk", "#c4b5fd", "Rest")
     )
 }

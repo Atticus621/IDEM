@@ -1,34 +1,70 @@
-# IDEM — 24h 时间块
+# IDEM — 24h Time Blocks
 
-一款基于「24 小时时间块」理念的时间管理 Android 应用，用环形时间视图与周历直观呈现一天的时间分配。
+**IDEM** is a calm, local-first 24-hour time-blocking app for Android. See
+where the day went, plan the week, and build better habits — with a clean
+white-and-blue, rounded interface.
 
-## 功能
+## Features
 
-- **时间环 (Time Ring)**：以环形图展示一天 24 小时的时间分配
-- **周历 (Week Calendar)**：按周查看每天的时间块记录
-- **行为记录 (Behavior)**：标记并统计不同活动的耗时
-- 本地存储，无需联网
+- **Time Ring** — a 24-hour ring that shows the current time and every record
+  for the selected day.
+- **Week Calendar** — the full week fits the phone screen; tap the date range
+  to jump to any week, tap a cell to add an event, or tap an event to delete it.
+- **Grouped labels** — each sub-label belongs to a main label (e.g. Study →
+  Class / Practice), and sub-labels can only be chosen after a main is picked.
+- **Habits** — daily tasks (auto-reset), one-time positive goals, and negative
+  habits with counters.
+- **Edit timestamps** — tap the pencil beside a record to change its date,
+  hour and minute.
+- **Versioned backups** — export/import JSON with schema migration support.
+- **Offline & private** — everything is stored locally, no account, no network.
 
-## 技术栈
+## Tech stack
 
 - Kotlin + Jetpack Compose (Material 3)
 - Gradle (Kotlin DSL) + Version Catalog
-- 本地数据持久化（应用内 `Store`）
+- Local persistence via a small `Store` over `SharedPreferences`
 
-## 截图
+## Build
 
-| 时间环 | 周历 | 行为 | 记录 |
-| --- | --- | --- | --- |
-| ![时间环](screenshots/01_time_ring.png) | ![周历](screenshots/02_week_calendar.png) | ![行为](screenshots/03_behavior.png) | ![记录](screenshots/04_record_added.png) |
-
-## 构建
-
-使用 Android Studio 打开项目，或通过命令行：
+Open the project in Android Studio, or from the command line:
 
 ```bash
 ./gradlew assembleDebug
 ```
 
-## 原型
+## Versioning & data compatibility
 
-`first.html` 为早期交互原型，可直接在浏览器中打开查看设计思路。
+| Item | Where | Notes |
+| --- | --- | --- |
+| App version | `build.gradle.kts` + `AppInfo.VERSION` | Semantic versioning |
+| Build number | `versionCode` | Increment on every published build |
+| Data schema | `AppInfo.SCHEMA_VERSION` | Integer, independent of app version |
+
+Every export includes `schemaVersion` and `appVersion`. Import rules:
+
+- **Older / unversioned backups** are read with tolerant parsers and migrated.
+- **Same-version backups** import directly.
+- **Newer-schema backups** are rejected so data is never silently corrupted.
+
+When changing the data shape, bump `SCHEMA_VERSION`, add the rewrite to
+`Store.ensureSchema()`, keep parsers backward-compatible, and record it in
+[CHANGELOG.md](CHANGELOG.md).
+
+## Screenshots
+
+| Time Ring | Week | Habits |
+| --- | --- | --- |
+| ![Time Ring](screenshots/v2/01_time_ring.png) | ![Week](screenshots/v2/02_week.png) | ![Habits](screenshots/v2/03_habits.png) |
+
+| Add record | Grouped labels | Edit timestamp |
+| --- | --- | --- |
+| ![Add record](screenshots/v2/04_add_record.png) | ![Sub-labels](screenshots/v2/06_sub_picker.png) | ![Edit record](screenshots/v2/08_edit_record.png) |
+
+| Launcher icon | Settings |
+| --- | --- |
+| ![Icon](screenshots/v2/10_icon.png) | ![Settings](screenshots/v2/09_settings.png) |
+
+## Prototype
+
+`first.html` is the early browser prototype kept for design reference.

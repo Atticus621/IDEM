@@ -1,0 +1,79 @@
+# Changelog
+
+All notable changes to **24h Time Blocks** are documented here.
+The app follows [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
+The persisted/backup data format has its own integer `SCHEMA_VERSION`.
+
+## [2.2.0] — 2026-12-05
+
+### Changed
+- **App renamed to IDEM** (launcher label and in-app header).
+- **New launcher icon**: blue gradient clock with a 24-hour ring, supplied as
+  adaptive icon (+ monochrome layer) and legacy PNGs for all densities.
+- Shortened the Time Ring center hint so it no longer crowds the hour labels.
+
+## [2.1.0] — 2026-12-04
+
+### Added
+- **Main → sub-label hierarchy**: each sub-label now belongs to one main
+  label. Choosing a main label limits the sub-label picker to its own
+  children (e.g. Study → Class / Practice, Rest → Break / Walk).
+- Sub-labels cannot be chosen until a main label is selected.
+- **Tappable week range** in the Week Calendar: tap the date range to open a
+  date picker and jump directly to any week.
+- Legacy sub-labels without a parent appear under **Unassigned**; tapping one
+  links it to the current main label (no data is lost).
+
+### Fixed
+- Week Calendar now **fits all 7 days across the phone width** (no horizontal
+  clipping) and scales hour rows so the full day fits vertically; it still
+  scrolls on very small screens.
+- Calendar event chips scale with row height and show `Main · Sub`.
+
+### Data
+- **Schema v3**: `Label` gains `parent` (empty for mains). schema v2 backups
+  and installed data load unchanged; old sub-labels become "Unassigned".
+
+## [2.0.0] — 2026-12-04
+
+### Added
+- **Edit existing record timestamps** — tap the pencil on any record in the
+  Time Ring list to change its date, hour and minute.
+- **Versioned data format** — every backup now carries `schemaVersion` and
+  `appVersion`. Imports from older schemas keep working; backups from a newer
+  schema are rejected with a clear message instead of being mis-read.
+- Schema migration hook in `Store.ensureSchema()` for future data changes.
+- Tolerant readers: missing IDs, missing `displayTime`, and legacy numeric
+  negative-behavior records are repaired on load/import.
+- This changelog and a documented versioning workflow.
+
+### Changed
+- **New visual language**: clean white surfaces, blue accent, rounded cards,
+  pills, buttons and dialogs with soft shadows.
+- **Navigation moved to the bottom** — Time / Week / Habits now live in a
+  floating rounded bottom bar.
+- **All UI text translated to English**, including default labels
+  (Sleep, Phone, Study, Meals, Exercise).
+- Light system bars and light app theme.
+- `versionCode` 1 → 2, `versionName` 1.0 → 2.0.0.
+
+### Data
+- **Schema v1**: original flat format (no version field).
+- **Schema v2**: adds `schemaVersion` + `appVersion` on export, stable
+  fallback IDs, and more tolerant parsing. All v1 data and backups remain
+  readable.
+- **Schema v3**: sub-labels reference their main via `parent`; old data still
+  loads and can be linked from the picker.
+
+---
+
+## Versioning workflow
+
+- `versionName` / `AppInfo.VERSION` — user-facing release number.
+- `versionCode` — must increase by at least 1 for every published build.
+- `AppInfo.SCHEMA_VERSION` — increment only when the JSON shape changes in a
+  way that older readers cannot handle. When you bump it:
+  1. Add a migration step in `Store.ensureSchema()`.
+  2. Keep `Store` parsers tolerant of both old and new shapes.
+  3. Update the **Data** section here.
+- Tag releases in git, e.g. `git tag -a v2.0.0 -m "24h Time Blocks 2.0.0"`.

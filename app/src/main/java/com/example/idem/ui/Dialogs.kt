@@ -1,5 +1,6 @@
 package com.example.idem.ui
 
+import android.app.DatePickerDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -41,6 +42,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.idem.AppState
+import com.example.idem.data.AppInfo
 import com.example.idem.data.Defaults
 import com.example.idem.data.Label
 import com.example.idem.util.Dates
@@ -67,17 +69,17 @@ fun RecordDialog(state: AppState) {
 
     Modal(onDismiss = { state.showRecordModal = false }) {
         Text(
-            if (state.calendarMode) "📅 添加日历事件" else "📌 添加记录",
-            color = Color.White,
-            fontSize = 18.sp,
+            if (state.calendarMode) "📅 Add Calendar Event" else "📌 Add Record",
+            color = Ui.TextHi,
+            fontSize = 19.sp,
             fontWeight = FontWeight.Bold
         )
         Spacer(Modifier.height(18.dp))
 
-        Text("主标签（事项）", color = Color(0xFFDDDDDD), fontSize = 14.sp)
+        Text("Main label", color = Ui.TextMid, fontSize = 13.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(6.dp))
         AppButton(
-            text = state.selectedMain?.let { "● ${it.name}" } ?: "选择主标签",
+            text = state.selectedMain?.let { "● ${it.name}" } ?: "Select main label",
             onClick = {
                 state.labelPickerType = "main"
                 state.showLabelPicker = true
@@ -85,27 +87,46 @@ fun RecordDialog(state: AppState) {
             container = Ui.Btn
         )
 
+        val currentMain = state.selectedMain
         Spacer(Modifier.height(14.dp))
-        Text("副标签", color = Color(0xFFDDDDDD), fontSize = 14.sp)
+        Text("Sub-label", color = Ui.TextMid, fontSize = 13.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(6.dp))
         AppButton(
-            text = state.selectedSub?.let { "● ${it.name}" } ?: "选择副标签",
+            text = state.selectedSub?.let { "● ${it.name}" }
+                ?: if (currentMain == null) "Choose a main label first" else "Select sub-label",
             onClick = {
-                state.labelPickerType = "sub"
-                state.showLabelPicker = true
+                if (currentMain == null) {
+                    state.alert("Choose a main label first.")
+                } else {
+                    state.labelPickerType = "sub"
+                    state.showLabelPicker = true
+                }
             },
-            container = Ui.Btn
+            container = if (currentMain == null) Ui.Panel2 else Ui.Btn,
+            enabled = currentMain != null
         )
-        Text("可自由选择副标签", color = Ui.TextLow, fontSize = 12.sp)
+        Text(
+            if (currentMain == null) {
+                "Sub-labels become available after choosing a main label."
+            } else {
+                "Optional · showing sub-labels for \"${currentMain.name}\" only."
+            },
+            color = Ui.TextLow,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(top = 4.dp)
+        )
 
         if (state.calendarMode) {
             Spacer(Modifier.height(14.dp))
-            Text("事件时长", color = Color(0xFFDDDDDD), fontSize = 14.sp)
+            Text("Duration", color = Ui.TextMid, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(6.dp))
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 listOf(
-                    30 to "30分钟", 50 to "50分钟", 60 to "1小时",
-                    90 to "1.5小时", 120 to "2小时", 180 to "3小时"
+                    30 to "30m", 50 to "50m", 60 to "1h",
+                    90 to "1.5h", 120 to "2h", 180 to "3h"
                 ).forEach { (v, label) ->
                     DurationChip(label, duration == v) { duration = v }
                 }
@@ -114,51 +135,51 @@ fun RecordDialog(state: AppState) {
 
         Spacer(Modifier.height(14.dp))
         Text(
-            if (state.calendarMode) "事件开始时间" else "记录时刻（不填写则使用当前时间）",
-            color = Color(0xFFDDDDDD),
-            fontSize = 14.sp
+            if (state.calendarMode) "Event start time" else "Record time (leave blank to use now)",
+            color = Ui.TextMid,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium
         )
         Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             AppTextField(
                 hourText,
                 { hourText = it.filter { c -> c.isDigit() }.take(2) },
-                Modifier.width(76.dp),
-                placeholder = "时",
+                Modifier.width(72.dp),
+                placeholder = "HH",
                 keyboardType = KeyboardType.Number
             )
-            Text("时", color = Ui.TextMid, fontSize = 14.sp)
-            Spacer(Modifier.width(9.dp))
+            Text(":", color = Ui.TextMid, fontSize = 16.sp, modifier = Modifier.padding(horizontal = 8.dp))
             AppTextField(
                 minuteText,
                 { minuteText = it.filter { c -> c.isDigit() }.take(2) },
-                Modifier.width(76.dp),
-                placeholder = "分",
+                Modifier.width(72.dp),
+                placeholder = "MM",
                 keyboardType = KeyboardType.Number
             )
-            Text("分", color = Ui.TextMid, fontSize = 14.sp)
         }
         Text(
-            "直接输入两位数字，例如 08 时 05 分；小时 00–23，分钟 00–59",
+            "Use two digits, e.g. 08:05. Hour 00–23, minute 00–59.",
             color = Ui.TextLow,
-            fontSize = 12.sp,
+            fontSize = 11.sp,
             modifier = Modifier.padding(top = 5.dp)
         )
 
         Spacer(Modifier.height(22.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             AppButton(
-                "✅ 确定",
+                "Save",
                 onClick = {
                     val err = state.saveRecord(hourText, minuteText, duration)
                     if (err != null) state.alert(err)
                 },
                 container = Ui.Primary,
                 modifier = Modifier.weight(1f),
-                textSize = 15
+                textSize = 15,
+                bold = true
             )
             AppButton(
-                "取消",
+                "Cancel",
                 onClick = { state.showRecordModal = false },
                 container = Ui.Btn,
                 modifier = Modifier.weight(1f),
@@ -172,12 +193,112 @@ fun RecordDialog(state: AppState) {
 private fun DurationChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(if (selected) Ui.Primary else Ui.Btn)
             .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .padding(horizontal = 13.dp, vertical = 8.dp)
     ) {
-        Text(label, color = Color.White, fontSize = 13.sp)
+        Text(
+            label,
+            color = if (selected) Color.White else Ui.TextMid,
+            fontSize = 13.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+        )
+    }
+}
+
+// ---------------- Edit existing record ----------------
+
+@Composable
+fun EditRecordDialog(state: AppState) {
+    val rec = state.editingRecord() ?: return
+    var dateMillis by remember(rec.id) { mutableStateOf(Dates.startOfDay(rec.timestamp)) }
+    val startCal = remember(rec.id) { Calendar.getInstance().apply { timeInMillis = rec.timestamp } }
+    var hourText by remember(rec.id) { mutableStateOf(Dates.pad2(startCal.get(Calendar.HOUR_OF_DAY))) }
+    var minuteText by remember(rec.id) { mutableStateOf(Dates.pad2(startCal.get(Calendar.MINUTE))) }
+    val context = LocalContext.current
+
+    Modal(onDismiss = { state.closeEditRecord() }) {
+        Text("✏️ Edit Record Time", color = Ui.TextHi, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            if (rec.subName.isNotEmpty()) "${rec.mainName} · ${rec.subName}" else rec.mainName,
+            color = Ui.TextMid,
+            fontSize = 13.sp
+        )
+        Spacer(Modifier.height(18.dp))
+
+        Text("Date", color = Ui.TextMid, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(6.dp))
+        AppButton(
+            text = "${Dates.dateStr(dateMillis)}  📅",
+            onClick = {
+                val c = Calendar.getInstance().apply { timeInMillis = dateMillis }
+                DatePickerDialog(
+                    context,
+                    { _, y, m, d ->
+                        dateMillis = Calendar.getInstance().apply {
+                            set(y, m, d, 0, 0, 0)
+                            set(Calendar.MILLISECOND, 0)
+                        }.timeInMillis
+                    },
+                    c.get(Calendar.YEAR),
+                    c.get(Calendar.MONTH),
+                    c.get(Calendar.DAY_OF_MONTH)
+                ).show()
+            },
+            container = Ui.Btn,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(Modifier.height(14.dp))
+        Text("Time", color = Ui.TextMid, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            AppTextField(
+                hourText,
+                { hourText = it.filter { c -> c.isDigit() }.take(2) },
+                Modifier.width(72.dp),
+                placeholder = "HH",
+                keyboardType = KeyboardType.Number
+            )
+            Text(":", color = Ui.TextMid, fontSize = 16.sp, modifier = Modifier.padding(horizontal = 8.dp))
+            AppTextField(
+                minuteText,
+                { minuteText = it.filter { c -> c.isDigit() }.take(2) },
+                Modifier.width(72.dp),
+                placeholder = "MM",
+                keyboardType = KeyboardType.Number
+            )
+        }
+        Text(
+            "Use two digits, e.g. 08:05. Hour 00–23, minute 00–59.",
+            color = Ui.TextLow,
+            fontSize = 11.sp,
+            modifier = Modifier.padding(top = 5.dp)
+        )
+
+        Spacer(Modifier.height(22.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            AppButton(
+                "Update",
+                onClick = {
+                    val err = state.updateRecordTime(dateMillis, hourText, minuteText)
+                    if (err != null) state.alert(err)
+                },
+                container = Ui.Primary,
+                modifier = Modifier.weight(1f),
+                textSize = 15,
+                bold = true
+            )
+            AppButton(
+                "Cancel",
+                onClick = { state.closeEditRecord() },
+                container = Ui.Btn,
+                modifier = Modifier.weight(1f),
+                textSize = 15
+            )
+        }
     }
 }
 
@@ -186,21 +307,28 @@ private fun DurationChip(label: String, selected: Boolean, onClick: () -> Unit) 
 @Composable
 fun LabelPickerDialog(state: AppState) {
     val type = state.labelPickerType
-    val list = if (type == "main") state.mainLabels else state.subLabels
+    val main = state.selectedMain
+    val all = if (type == "main") state.mainLabels else state.subLabels
+    val list = if (type == "main") state.mainLabels else state.subLabelsFor(main)
+    val unassigned = if (type == "sub") state.unassignedSubLabels() else emptyList()
     var newName by remember { mutableStateOf("") }
     var newColor by remember { mutableStateOf("#60a5fa") }
     var showNewPalette by remember { mutableStateOf(false) }
 
     Modal(onDismiss = { state.showLabelPicker = false }) {
         Text(
-            if (type == "main") "选择主标签" else "选择副标签",
-            color = Color.White,
-            fontSize = 18.sp,
+            if (type == "main") "Select Main Label" else "Sub-labels · ${main?.name ?: ""}",
+            color = Ui.TextHi,
+            fontSize = 19.sp,
             fontWeight = FontWeight.Bold
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            "点击标签名称选中；点击左侧色块改颜色；✎ 改名称；✕ 删除。",
+            if (type == "main") {
+                "Tap a name to select · tap a swatch to recolor · ✎ rename · ✕ delete"
+            } else {
+                "Showing sub-labels for \"${main?.name ?: ""}\". Tap a name to select."
+            },
             color = Ui.TextLow,
             fontSize = 11.sp
         )
@@ -211,27 +339,52 @@ fun LabelPickerDialog(state: AppState) {
                 .fillMaxWidth()
                 .heightIn(max = 300.dp)
                 .verticalScroll(rememberScrollState())
-                .clip(RoundedCornerShape(14.dp))
-                .border(1.dp, Ui.Border)
+                .clip(RoundedCornerShape(16.dp))
+                .border(1.dp, Ui.Border, RoundedCornerShape(16.dp))
                 .padding(horizontal = 10.dp, vertical = 8.dp)
         ) {
-            list.forEachIndexed { idx, label ->
-                LabelRow(label, idx, type, state)
+            if (type == "sub" && list.isEmpty()) {
+                Text(
+                    "No sub-labels for \"${main?.name ?: ""}\" yet. Add one below.",
+                    color = Ui.TextLow,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(vertical = 10.dp)
+                )
+            }
+            list.forEach { label ->
+                val idx = all.indexOfFirst { it.name == label.name && it.parent == label.parent }
+                if (idx >= 0) LabelRow(label, idx, type, state)
+            }
+
+            // Legacy sub-labels saved before parents existed. Tapping one links
+            // it to the currently selected main label and selects it.
+            if (unassigned.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Unassigned · tap to link to \"${main?.name ?: ""}\"",
+                    color = Ui.TextLow,
+                    fontSize = 11.sp,
+                    modifier = Modifier.padding(vertical = 6.dp)
+                )
+                unassigned.forEach { label ->
+                    val idx = all.indexOfFirst { it.name == label.name && it.parent.isEmpty() }
+                    if (idx >= 0) LabelRow(label, idx, type, state)
+                }
             }
 
             Spacer(Modifier.height(4.dp))
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                AppTextField(newName, { newName = it }, Modifier.weight(1f), placeholder = "新增标签名称")
+                AppTextField(newName, { newName = it }, Modifier.weight(1f), placeholder = "New label name")
                 Spacer(Modifier.width(8.dp))
                 Box(
                     Modifier
-                        .size(30.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(9.dp))
                         .background(Ui.parse(newColor))
                         .clickable { showNewPalette = !showNewPalette }
                 )
                 Spacer(Modifier.width(8.dp))
-                AppButton("＋ 添加", onClick = {
+                AppButton("＋ Add", onClick = {
                     val err = state.addLabel(type, newName, newColor)
                     if (err != null) state.alert(err) else newName = ""
                 }, container = Ui.Green, textSize = 13)
@@ -243,7 +396,7 @@ fun LabelPickerDialog(state: AppState) {
         }
 
         Spacer(Modifier.height(18.dp))
-        AppButton("关闭", onClick = { state.showLabelPicker = false }, container = Ui.Btn, modifier = Modifier.fillMaxWidth())
+        AppButton("Close", onClick = { state.showLabelPicker = false }, container = Ui.Btn, modifier = Modifier.fillMaxWidth())
     }
 }
 
@@ -257,8 +410,8 @@ private fun LabelRow(label: Label, idx: Int, type: String, state: AppState) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier
-                    .size(30.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(9.dp))
                     .background(Ui.parse(label.color))
                     .clickable { showPalette = !showPalette }
             )
@@ -286,7 +439,7 @@ private fun LabelRow(label: Label, idx: Int, type: String, state: AppState) {
                             if (type == "main") state.selectMain(label) else state.selectSub(label)
                             state.showLabelPicker = false
                         },
-                    color = Color.White,
+                    color = Ui.TextHi,
                     fontSize = 14.sp
                 )
                 Text(
@@ -303,9 +456,9 @@ private fun LabelRow(label: Label, idx: Int, type: String, state: AppState) {
             Text(
                 "✕",
                 Modifier.clickable {
-                    state.askConfirm("确定删除标签“${label.name}”吗？") { state.deleteLabel(type, idx) }
+                    state.askConfirm("Delete the label \"${label.name}\"?") { state.deleteLabel(type, idx) }
                 },
-                color = Color(0xFFF87171),
+                color = Ui.Red,
                 fontSize = 16.sp
             )
         }
@@ -327,11 +480,11 @@ private fun PaletteGrid(selected: String, onPick: (String) -> Unit) {
                         Modifier
                             .weight(1f)
                             .aspectRatio(1f)
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(RoundedCornerShape(7.dp))
                             .background(Ui.parse(hex))
                             .then(
-                                if (isSel) Modifier.border(2.dp, Color.White)
-                                else Modifier.border(0.dp, Color.Transparent)
+                                if (isSel) Modifier.border(2.dp, Ui.TextHi.copy(alpha = 0.7f), RoundedCornerShape(7.dp))
+                                else Modifier
                             )
                             .clickable { onPick(hex) }
                     )
@@ -349,25 +502,31 @@ fun SettingsDialog(state: AppState) {
     var showImport by remember { mutableStateOf(false) }
 
     Modal(onDismiss = { state.showSettings = false }) {
-        Text("⚙ 设置", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text("⚙ Settings", color = Ui.TextHi, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Version ${AppInfo.VERSION} · data schema ${AppInfo.SCHEMA_VERSION}",
+            color = Ui.TextLow,
+            fontSize = 12.sp
+        )
         Spacer(Modifier.height(18.dp))
         AppButton(
-            "🗑 清空本工具全部数据",
+            "🧹 Clear all data",
             onClick = {
-                state.askConfirm("⚠️确定清空本工具的全部数据？标签、记录、任务追踪都会删除。") {
+                state.askConfirm("Clear all data? Labels, records and habits will be deleted.") {
                     state.clearAll()
-                    state.alert("✅ 本地数据已清空！")
+                    state.alert("All local data cleared.")
                 }
             },
             container = Ui.Btn,
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(Modifier.height(12.dp))
-        AppButton("📤 导出全部备份", onClick = { showExport = true }, container = Ui.Btn, modifier = Modifier.fillMaxWidth())
+        AppButton("📤 Export backup", onClick = { showExport = true }, container = Ui.Btn, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(12.dp))
-        AppButton("📥 导入备份", onClick = { showImport = true }, container = Ui.Btn, modifier = Modifier.fillMaxWidth())
+        AppButton("📥 Import backup", onClick = { showImport = true }, container = Ui.Btn, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(20.dp))
-        AppButton("关闭", onClick = { state.showSettings = false }, container = Ui.Primary, modifier = Modifier.fillMaxWidth())
+        AppButton("Close", onClick = { state.showSettings = false }, container = Ui.Primary, modifier = Modifier.fillMaxWidth(), bold = true)
     }
 
     if (showExport) ExportDialog(state) { showExport = false }
@@ -380,38 +539,38 @@ private fun ExportDialog(state: AppState, onClose: () -> Unit) {
     val json = remember { state.exportJson() }
 
     Modal(onDismiss = onClose) {
-        Text("📤 导出备份", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text("📤 Export Backup", color = Ui.TextHi, fontSize = 19.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(10.dp))
-        Text("已生成备份 JSON，可复制或分享保存。", color = Ui.TextLow, fontSize = 12.sp)
+        Text("Your versioned backup JSON is ready. Copy it or share it.", color = Ui.TextLow, fontSize = 12.sp)
         Spacer(Modifier.height(10.dp))
         Box(
             Modifier
                 .fillMaxWidth()
                 .heightIn(max = 220.dp)
                 .verticalScroll(rememberScrollState())
-                .clip(RoundedCornerShape(12.dp))
-                .background(Color(0xFF1F2937))
-                .padding(10.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Ui.Panel2)
+                .padding(12.dp)
         ) {
             Text(json, color = Ui.TextMid, fontSize = 11.sp)
         }
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            AppButton("复制", onClick = {
+            AppButton("Copy", onClick = {
                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 cm.setPrimaryClip(ClipData.newPlainText("backup", json))
-                state.alert("✅ 已复制到剪贴板！")
+                state.alert("Copied to clipboard.")
             }, container = Ui.Primary, modifier = Modifier.weight(1f))
-            AppButton("分享", onClick = {
+            AppButton("Share", onClick = {
                 val intent = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
                     putExtra(Intent.EXTRA_TEXT, json)
                 }
-                context.startActivity(Intent.createChooser(intent, "导出备份"))
+                context.startActivity(Intent.createChooser(intent, "Export backup"))
             }, container = Ui.Btn, modifier = Modifier.weight(1f))
         }
         Spacer(Modifier.height(8.dp))
-        AppButton("关闭", onClick = onClose, container = Ui.Btn, modifier = Modifier.fillMaxWidth())
+        AppButton("Close", onClick = onClose, container = Ui.Btn, modifier = Modifier.fillMaxWidth())
     }
 }
 
@@ -420,31 +579,35 @@ private fun ImportDialog(state: AppState, onClose: () -> Unit) {
     var text by remember { mutableStateOf("") }
 
     Modal(onDismiss = onClose) {
-        Text("📥 导入备份", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text("📥 Import Backup", color = Ui.TextHi, fontSize = 19.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(10.dp))
-        Text("粘贴之前导出的 JSON 备份内容，导入将覆盖当前全部数据。", color = Ui.TextLow, fontSize = 12.sp)
+        Text(
+            "Paste a previously exported JSON backup. Importing replaces all current data.",
+            color = Ui.TextLow,
+            fontSize = 12.sp
+        )
         Spacer(Modifier.height(10.dp))
         AppTextField(
             text,
             { text = it },
             Modifier.fillMaxWidth().height(160.dp),
-            placeholder = "粘贴 JSON 内容…",
+            placeholder = "Paste JSON here…",
             singleLine = false
         )
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            AppButton("确定导入", onClick = {
-                state.askConfirm("⚠️导入将覆盖本工具的全部数据！确定吗？") {
+            AppButton("Import", onClick = {
+                state.askConfirm("Importing will overwrite all current data. Continue?") {
                     val err = state.importJson(text)
                     if (err != null) {
                         state.alert(err)
                     } else {
-                        state.alert("✅ 导入完成！")
+                        state.alert("Import complete.")
                         onClose()
                     }
                 }
-            }, container = Ui.Primary, modifier = Modifier.weight(1f))
-            AppButton("取消", onClick = onClose, container = Ui.Btn, modifier = Modifier.weight(1f))
+            }, container = Ui.Primary, modifier = Modifier.weight(1f), bold = true)
+            AppButton("Cancel", onClick = onClose, container = Ui.Btn, modifier = Modifier.weight(1f))
         }
     }
 }

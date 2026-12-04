@@ -8,19 +8,50 @@ import org.json.JSONObject
 class Store(context: Context) {
     private val prefs = context.getSharedPreferences("time_block_store", Context.MODE_PRIVATE)
 
+    init {
+        ensureSchema()
+    }
+
     private fun get(key: String): String? = prefs.getString(key, null)
     private fun put(key: String, value: String) {
         prefs.edit().putString(key, value).apply()
     }
 
+    // ---------- schema versioning ----------
+    /**
+     * Records the current data schema on disk. Migration hooks live here:
+     * each `stored < n` block can rewrite stored JSON in future releases.
+     * All readers below are deliberately tolerant (opt* + defaults) so that
+     * adding fields never breaks older data.
+     */
+    fun ensureSchema() {
+        val stored = prefs.getInt(KEY_SCHEMA_VERSION, 0)
+        if (stored == AppInfo.SCHEMA_VERSION) return
+        // v1 -> v2: no data rewrite needed; readers already accept both shapes.
+        // v2 -> v3: sub-labels gain `parent`; labels written without it load
+        // with parent = "" and are shown as "Unassigned" in the sub picker,
+        // where the user can link them to a main label. Nothing is deleted.
+        prefs.edit().putInt(KEY_SCHEMA_VERSION, AppInfo.SCHEMA_VERSION).apply()
+    }
+
+    fun schemaVersion(): Int = prefs.getInt(KEY_SCHEMA_VERSION, AppInfo.SCHEMA_VERSION)
+
     fun clearAll() {
         prefs.edit().clear().apply()
+        ensureSchema()
     }
 
     // ---------- serializers ----------
     fun labelsToJson(list: List<Label>): JSONArray {
         val arr = JSONArray()
-        list.forEach { arr.put(JSONObject().put("name", it.name).put("color", it.color)) }
+        list.forEach {
+            arr.put(
+                JSONObject()
+                    .put("name", it.name)
+                    .put("color", it.color)
+                    .put("parent", it.parent)
+            )
+        }
         return arr
     }
 
@@ -96,7 +127,7 @@ class Store(context: Context) {
                 val o = arr.optJSONObject(i) ?: continue
                 val name = o.optString("name")
                 if (name.isEmpty()) continue
-                add(Label(name, o.optString("color", "#64748b")))
+                add(Label(name, o.optString("color", "#64748b"), o.optString("parent", "")))
             }
         }
     }
@@ -110,6 +141,7 @@ class Store(context: Context) {
                 if (ts < 0) continue
                 val rawId = o.optString("id")
                 val id = if (rawId.matches(Regex("^[A-Za-z0-9_-]+$"))) rawId else "legacy-$ts-$i"
+                val display = o.optString("displayTime").ifEmpty { Dates.fullDateTime(ts) }
                 add(
                     TimeRecord(
                         id = id,
@@ -118,7 +150,7 @@ class Store(context: Context) {
                         subName = o.optString("subName"),
                         subColor = o.optString("subColor"),
                         timestamp = ts,
-                        displayTime = o.optString("displayTime")
+                        displayTime = display
                     )
                 )
             }
@@ -133,9 +165,11 @@ class Store(context: Context) {
                 val start = o.optLong("start", -1L)
                 val end = o.optLong("end", -1L)
                 if (start < 0 || end < 0 || end <= start) continue
+                val rawId = o.optString("id")
+                val id = if (rawId.isNotEmpty()) rawId else "legacy-event-$start-$i"
                 add(
                     CalendarEvent(
-                        id = o.optString("id"),
+                        id = id,
                         mainName = o.optString("mainName"),
                         mainColor = o.optString("mainColor", "#64748b"),
                         subName = o.optString("subName"),
@@ -192,9 +226,14 @@ class Store(context: Context) {
                 val records = buildList {
                     if (recsArr != null) {
                         for (j in 0 until recsArr.length()) {
-                            val r = recsArr.optJSONObject(j) ?: continue
-                            val t = r.optLong("time", -1L)
-                            if (t >= 0) add(t)
+                            // Accept both v2 objects {"time": t} and legacy raw numbers.
+                            when (val r = recsArr.opt(j)) {
+                                is JSONObject -> {
+                                    val t = r.optLong("time", -1L)
+                                    if (t >= 0) add(t)
+                                }
+                                is Number -> add(r.toLong())
+                            }
                         }
                     }
                 }
@@ -290,4 +329,8 @@ class Store(context: Context) {
     }
 
     fun saveNegativeBehaviors(list: List<NegativeBehavior>) = put("negativeBehaviors", negativeToJson(list).toString())
+
+    private companion object {
+        const val KEY_SCHEMA_VERSION = "schemaVersion"
+    }
 }

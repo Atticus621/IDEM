@@ -1,5 +1,6 @@
 package com.example.idem.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -19,8 +20,11 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -31,20 +35,33 @@ fun AppButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     container: Color = Ui.Primary,
-    contentColor: Color = Color.White,
+    contentColor: Color = Color.Unspecified,
     enabled: Boolean = true,
-    textSize: Int = 14
+    textSize: Int = 14,
+    bold: Boolean = false
 ) {
+    // Pick a readable label colour automatically: dark text on light fills,
+    // white text on saturated fills (blue / green / red).
+    val label = if (contentColor == Color.Unspecified) {
+        if (container.luminance() > 0.55f) Ui.TextHi else Color.White
+    } else {
+        contentColor
+    }
     Box(
         modifier
             .alpha(if (enabled) 1f else 0.4f)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(container)
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(vertical = 12.dp, horizontal = 12.dp),
+            .padding(vertical = 12.dp, horizontal = 14.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, color = contentColor, fontSize = textSize.sp)
+        Text(
+            text,
+            color = label,
+            fontSize = textSize.sp,
+            fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal
+        )
     }
 }
 
@@ -59,9 +76,9 @@ fun AppTextField(
 ) {
     Box(
         modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(Color(0xFF1F2937))
-            .padding(horizontal = 12.dp, vertical = 12.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(Ui.Panel2)
+            .padding(horizontal = 14.dp, vertical = 13.dp)
     ) {
         if (value.isEmpty()) {
             Text(placeholder, color = Ui.TextLow, fontSize = 14.sp)
@@ -71,10 +88,29 @@ fun AppTextField(
             onValueChange = onValueChange,
             modifier = Modifier.fillMaxWidth(),
             singleLine = singleLine,
-            textStyle = TextStyle(color = Color.White, fontSize = 14.sp),
-            cursorBrush = SolidColor(Color.White),
+            textStyle = TextStyle(color = Ui.TextHi, fontSize = 14.sp),
+            cursorBrush = SolidColor(Ui.Primary),
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType)
         )
+    }
+}
+
+/** Rounded white card used across the app. */
+@Composable
+fun AppCard(
+    modifier: Modifier = Modifier,
+    padding: Dp = 16.dp,
+    shape: RoundedCornerShape = RoundedCornerShape(22.dp),
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Surface(
+        modifier = modifier,
+        shape = shape,
+        color = Ui.Card,
+        border = BorderStroke(1.dp, Ui.Border),
+        shadowElevation = 1.dp
+    ) {
+        Column(Modifier.padding(padding), content = content)
     }
 }
 
@@ -82,11 +118,13 @@ fun AppTextField(
 fun Modal(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(26.dp),
             color = Ui.Panel,
+            border = BorderStroke(1.dp, Ui.Border),
+            shadowElevation = 8.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(Modifier.padding(24.dp), content = content)
+            Column(Modifier.padding(22.dp), content = content)
         }
     }
 }

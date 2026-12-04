@@ -1,6 +1,7 @@
 package com.example.idem.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,7 +37,6 @@ import com.example.idem.data.DailyTask
 import com.example.idem.data.NegativeBehavior
 import com.example.idem.data.PositiveTask
 import com.example.idem.util.Dates
-import java.util.Calendar
 
 @Composable
 fun BehaviorPanel(state: AppState) {
@@ -46,12 +46,13 @@ fun BehaviorPanel(state: AppState) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(16.dp))
                 .background(Ui.Panel2)
+                .padding(4.dp)
         ) {
-            SubTab("每日任务", 0, subTab) { subTab = it }
-            SubTab("积极行为", 1, subTab) { subTab = it }
-            SubTab("消极行为", 2, subTab) { subTab = it }
+            SubTab("Daily", 0, subTab) { subTab = it }
+            SubTab("Positive", 1, subTab) { subTab = it }
+            SubTab("Negative", 2, subTab) { subTab = it }
         }
         Spacer(Modifier.height(14.dp))
 
@@ -65,17 +66,51 @@ fun BehaviorPanel(state: AppState) {
 
 @Composable
 private fun RowScope.SubTab(label: String, index: Int, selected: Int, onSelect: (Int) -> Unit) {
-    val activeColor = if (index == 2) Color(0xFFEF4444) else Ui.Green
+    val activeColor = when (index) {
+        0 -> Ui.Primary
+        1 -> Ui.Green
+        else -> Ui.Red
+    }
+    val isSelected = selected == index
     Box(
         Modifier
             .weight(1f)
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (selected == index) activeColor else Color.Transparent)
+            .clip(RoundedCornerShape(13.dp))
+            .background(if (isSelected) activeColor else Color.Transparent)
             .clickable { onSelect(index) }
             .padding(vertical = 9.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, color = Color.White, fontSize = 13.sp)
+        Text(
+            label,
+            color = if (isSelected) Color.White else Ui.TextMid,
+            fontSize = 13.sp,
+            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+        )
+    }
+}
+
+/** Rounded card wrapper shared by the three lists. */
+@Composable
+private fun ListCard(
+    modifier: Modifier = Modifier,
+    emptyText: String,
+    isEmpty: Boolean,
+    content: @Composable () -> Unit
+) {
+    Box(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(Ui.Card)
+            .border(1.dp, Ui.Border, RoundedCornerShape(20.dp))
+            .padding(horizontal = 14.dp, vertical = 6.dp)
+    ) {
+        if (isEmpty) {
+            EmptyTip(emptyText, Modifier.padding(vertical = 16.dp))
+        } else {
+            content()
+        }
     }
 }
 
@@ -84,26 +119,24 @@ private fun DailyPanel(state: AppState) {
     var text by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            AppTextField(text, { text = it }, Modifier.weight(1f), placeholder = "添加每日任务（每天自动重置）")
-            Spacer(Modifier.width(6.dp))
-            AppButton("➕添加", onClick = {
+            AppTextField(text, { text = it }, Modifier.weight(1f), placeholder = "Add a daily task (resets each day)")
+            Spacer(Modifier.width(8.dp))
+            AppButton("＋ Add", onClick = {
                 if (text.trim().isNotEmpty()) {
                     state.addDailyTask(text)
                     text = ""
                 }
-            })
+            }, textSize = 13, bold = true)
         }
         Spacer(Modifier.height(12.dp))
-        if (state.dailyTasks.isEmpty()) {
-            EmptyTip("暂无每日任务，添加后每天自动重置")
-        } else {
-            LazyColumn(Modifier.weight(1f)) {
+        ListCard(Modifier.weight(1f), "No daily tasks yet. Add one above.", state.dailyTasks.isEmpty()) {
+            LazyColumn(Modifier.fillMaxSize()) {
                 items(state.dailyTasks, key = { it.id }) { t ->
                     DailyTaskRow(
                         t = t,
                         onToggle = { state.toggleDaily(t.id) },
                         onDelete = {
-                            state.askConfirm("确定删除这个每日任务？") { state.delDaily(t.id) }
+                            state.askConfirm("Delete this daily task?") { state.delDaily(t.id) }
                         }
                     )
                 }
@@ -123,18 +156,23 @@ private fun DailyTaskRow(t: DailyTask, onToggle: () -> Unit, onDelete: () -> Uni
         Text(
             if (t.done) "☑" else "☐",
             Modifier.clickable { onToggle() },
-            color = Color.White,
+            color = if (t.done) Ui.Green else Ui.TextMid,
             fontSize = 20.sp
         )
         Spacer(Modifier.width(10.dp))
         Text(
             t.name,
             Modifier.weight(1f),
-            color = if (t.done) Color(0xFF888888) else Color.White,
+            color = if (t.done) Ui.TextLow else Ui.TextHi,
             fontSize = 14.sp,
             textDecoration = if (t.done) TextDecoration.LineThrough else TextDecoration.None
         )
-        Text("✕", Modifier.clickable { onDelete() }, color = Color(0xFFF87171), fontSize = 16.sp)
+        Text(
+            "✕",
+            Modifier.clickable { onDelete() }.padding(start = 6.dp),
+            color = Ui.Red,
+            fontSize = 16.sp
+        )
     }
 }
 
@@ -143,26 +181,24 @@ private fun PositivePanel(state: AppState) {
     var text by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            AppTextField(text, { text = it }, Modifier.weight(1f), placeholder = "添加积极目标（一次性完成）")
-            Spacer(Modifier.width(6.dp))
-            AppButton("➕添加", onClick = {
+            AppTextField(text, { text = it }, Modifier.weight(1f), placeholder = "Add a one-time goal")
+            Spacer(Modifier.width(8.dp))
+            AppButton("＋ Add", onClick = {
                 if (text.trim().isNotEmpty()) {
                     state.addPositive(text)
                     text = ""
                 }
-            })
+            }, textSize = 13, bold = true)
         }
         Spacer(Modifier.height(12.dp))
-        if (state.positiveTasks.isEmpty()) {
-            EmptyTip("暂无积极目标，添加长期想要完成的事")
-        } else {
-            LazyColumn(Modifier.weight(1f)) {
+        ListCard(Modifier.weight(1f), "No goals yet. Add something you want to finish.", state.positiveTasks.isEmpty()) {
+            LazyColumn(Modifier.fillMaxSize()) {
                 items(state.positiveTasks, key = { it.id }) { t ->
                     PositiveTaskRow(
                         t = t,
                         onToggle = { state.togglePositive(t.id) },
                         onDelete = {
-                            state.askConfirm("确定删除这个积极目标？") { state.delPositive(t.id) }
+                            state.askConfirm("Delete this goal?") { state.delPositive(t.id) }
                         }
                     )
                 }
@@ -182,27 +218,31 @@ private fun PositiveTaskRow(t: PositiveTask, onToggle: () -> Unit, onDelete: () 
         Text(
             if (t.done) "☑" else "☐",
             Modifier.clickable { onToggle() },
-            color = Color.White,
+            color = if (t.done) Ui.Green else Ui.TextMid,
             fontSize = 20.sp
         )
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 t.name,
-                color = if (t.done) Color(0xFF888888) else Color.White,
+                color = if (t.done) Ui.TextLow else Ui.TextHi,
                 fontSize = 14.sp,
                 textDecoration = if (t.done) TextDecoration.LineThrough else TextDecoration.None
             )
             if (t.done && t.finishTime != null) {
-                val c = Calendar.getInstance().apply { timeInMillis = t.finishTime }
                 Text(
-                    "完成于 ${c.get(Calendar.YEAR)}/${c.get(Calendar.MONTH) + 1}/${c.get(Calendar.DAY_OF_MONTH)}",
+                    "Completed on ${Dates.dateStr(t.finishTime)}",
                     color = Ui.TextLow,
-                    fontSize = 13.sp
+                    fontSize = 12.sp
                 )
             }
         }
-        Text("✕", Modifier.clickable { onDelete() }, color = Color(0xFFF87171), fontSize = 16.sp)
+        Text(
+            "✕",
+            Modifier.clickable { onDelete() }.padding(start = 6.dp),
+            color = Ui.Red,
+            fontSize = 16.sp
+        )
     }
 }
 
@@ -211,29 +251,27 @@ private fun NegativePanel(state: AppState) {
     var text by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            AppTextField(text, { text = it }, Modifier.weight(1f), placeholder = "添加需要控制的行为")
-            Spacer(Modifier.width(6.dp))
-            AppButton("➕添加", onClick = {
+            AppTextField(text, { text = it }, Modifier.weight(1f), placeholder = "Add a habit to keep in check")
+            Spacer(Modifier.width(8.dp))
+            AppButton("＋ Add", onClick = {
                 if (text.trim().isNotEmpty()) {
                     state.addNegative(text)
                     text = ""
                 }
-            })
+            }, textSize = 13, bold = true)
         }
         Spacer(Modifier.height(12.dp))
-        if (state.negativeBehaviors.isEmpty()) {
-            EmptyTip("暂无记录项，添加需要控制的行为")
-        } else {
-            LazyColumn(Modifier.weight(1f)) {
+        ListCard(Modifier.weight(1f), "Nothing tracked yet. Add a habit above.", state.negativeBehaviors.isEmpty()) {
+            LazyColumn(Modifier.fillMaxSize()) {
                 items(state.negativeBehaviors, key = { it.id }) { b ->
                     NegativeRow(
                         b = b,
                         onAdd = { state.addNegativeRecord(b.id) },
                         onUndo = {
-                            state.askConfirm("撤销最近一次记录？") { state.undoNegativeRecord(b.id) }
+                            state.askConfirm("Undo the most recent record?") { state.undoNegativeRecord(b.id) }
                         },
                         onDelete = {
-                            state.askConfirm("确定删除这个行为及其全部记录？") { state.delNegative(b.id) }
+                            state.askConfirm("Delete this habit and all of its records?") { state.delNegative(b.id) }
                         }
                     )
                 }
@@ -258,27 +296,32 @@ private fun NegativeRow(
     ) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(b.name, color = Color.White, fontSize = 14.sp)
+                Text(b.name, color = Ui.TextHi, fontSize = 14.sp)
                 Spacer(Modifier.width(6.dp))
                 Box(
                     Modifier
                         .clip(CircleShape)
-                        .background(Ui.Panel2)
+                        .background(Ui.RedSoft)
                         .padding(horizontal = 8.dp, vertical = 2.dp)
                 ) {
-                    Text("$count 次", color = Color(0xFFFCA5A5), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("×$count", color = Ui.Red, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
             }
-            val lastText = if (count > 0) "最近：${Dates.fullDateTime(b.records.last())}" else "暂无记录"
-            Text(lastText, color = Ui.TextLow, fontSize = 13.sp)
+            val lastText = if (count > 0) "Last: ${Dates.fullDateTime(b.records.last())}" else "No records yet"
+            Text(lastText, color = Ui.TextLow, fontSize = 12.sp)
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            AppButton("+1", onClick = onAdd, container = Ui.Green, textSize = 13)
-            AppButton("撤销", onClick = onUndo, container = Color(0xFF64748B), textSize = 12, enabled = count > 0)
-            Text("✕", Modifier.clickable { onDelete() }, color = Color(0xFFF87171), fontSize = 16.sp)
+            AppButton("+1", onClick = onAdd, container = Ui.Green, textSize = 12)
+            AppButton("Undo", onClick = onUndo, container = Ui.Btn, textSize = 12, enabled = count > 0)
+            Text(
+                "✕",
+                Modifier.clickable { onDelete() }.padding(start = 2.dp),
+                color = Ui.Red,
+                fontSize = 16.sp
+            )
         }
     }
 }

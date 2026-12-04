@@ -50,11 +50,11 @@ fun TimeRingPanel(state: AppState) {
             Box(
                 Modifier
                     .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(13.dp))
                     .background(Ui.Panel2)
                     .clickable { state.prevDay() },
                 contentAlignment = Alignment.Center
-            ) { Text("←", color = Color.White, fontSize = 18.sp) }
+            ) { Text("←", color = Ui.TextHi, fontSize = 18.sp) }
 
             Spacer(Modifier.width(10.dp))
 
@@ -62,8 +62,8 @@ fun TimeRingPanel(state: AppState) {
             Text(
                 dateStr,
                 Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFF1F2937))
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(Ui.Panel2)
                     .clickable {
                         val c = Calendar.getInstance().apply { timeInMillis = state.viewDateMillis }
                         DatePickerDialog(
@@ -74,9 +74,10 @@ fun TimeRingPanel(state: AppState) {
                             c.get(Calendar.DAY_OF_MONTH)
                         ).show()
                     }
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                color = Color.White,
-                fontSize = 14.sp
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                color = Ui.TextHi,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium
             )
 
             Spacer(Modifier.width(10.dp))
@@ -84,53 +85,74 @@ fun TimeRingPanel(state: AppState) {
             Box(
                 Modifier
                     .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(13.dp))
                     .background(Ui.Panel2)
                     .clickable { state.nextDay() },
                 contentAlignment = Alignment.Center
-            ) { Text("→", color = Color.White, fontSize = 18.sp) }
+            ) { Text("→", color = Ui.TextHi, fontSize = 18.sp) }
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
 
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             ClockRing(state)
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
 
-        Text("📋 本日记录", color = Color.White, fontSize = 15.sp)
+        val logs = state.todayLogs()
+        Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Today's Records", color = Ui.TextHi, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.width(8.dp))
+            Box(
+                Modifier
+                    .clip(CircleShape)
+                    .background(Ui.PrimarySoft)
+                    .padding(horizontal = 8.dp, vertical = 2.dp)
+            ) {
+                Text("${logs.size}", color = Ui.Primary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+        }
         Spacer(Modifier.height(8.dp))
 
         Box(
             Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .clip(RoundedCornerShape(16.dp))
-                .border(1.dp, Ui.Border)
+                .clip(RoundedCornerShape(20.dp))
+                .background(Ui.Card)
+                .border(1.dp, Ui.Border, RoundedCornerShape(20.dp))
                 .padding(14.dp)
         ) {
-            val logs = state.todayLogs()
             if (logs.isEmpty()) {
-                EmptyTip("本日暂无记录")
+                EmptyTip("No records yet today. Tap below to add one.")
             } else {
                 LazyColumn {
                     items(logs.reversed(), key = { it.id }) { r ->
-                        LogItem(r) {
-                            state.askConfirm("确定删除这条记录？") { state.deleteRecord(r.id) }
-                        }
+                        LogItem(
+                            r = r,
+                            onEdit = { state.openEditRecord(r.id) },
+                            onDelete = {
+                                state.askConfirm("Delete this record?") { state.deleteRecord(r.id) }
+                            }
+                        )
                     }
                 }
             }
         }
 
-        Spacer(Modifier.height(12.dp))
-        AppButton("📌 添加时间记录", onClick = { state.openRecordModal() }, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(10.dp))
+        AppButton(
+            "＋ Add Time Record",
+            onClick = { state.openRecordModal() },
+            modifier = Modifier.fillMaxWidth(),
+            bold = true
+        )
     }
 }
 
 @Composable
-private fun LogItem(r: TimeRecord, onDelete: () -> Unit) {
+private fun LogItem(r: TimeRecord, onEdit: () -> Unit, onDelete: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -139,22 +161,40 @@ private fun LogItem(r: TimeRecord, onDelete: () -> Unit) {
     ) {
         Box(
             Modifier
-                .size(14.dp)
+                .size(12.dp)
                 .background(Ui.parse(r.mainColor), CircleShape)
         )
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             val title = if (r.subName.isNotEmpty()) "${r.mainName} · ${r.subName}" else r.mainName
-            Text(title, color = Color.White, fontSize = 14.sp)
-            Text(Dates.hhmm(r.timestamp), color = Ui.TextLow, fontSize = 13.sp)
+            Text(title, color = Ui.TextHi, fontSize = 14.sp)
+            Text(Dates.hhmm(r.timestamp), color = Ui.TextLow, fontSize = 12.sp)
         }
-        Text("✕", Modifier.clickable { onDelete() }, color = Color(0xFFF87171), fontSize = 16.sp)
+        Text(
+            "✎",
+            Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .clickable { onEdit() }
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+            color = Ui.Primary,
+            fontSize = 16.sp
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(
+            "✕",
+            Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .clickable { onDelete() }
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+            color = Ui.Red,
+            fontSize = 16.sp
+        )
     }
 }
 
 @Composable
 private fun ClockRing(state: AppState) {
-    Box(Modifier.size(300.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(242.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val minDim = size.minDimension
             val cx = size.width / 2f
@@ -163,7 +203,7 @@ private fun ClockRing(state: AppState) {
             val innerR = minDim * 0.3588f
             val txtR = minDim * 0.3088f
 
-            drawCircle(Color(0xFF334155), radius = outerR, center = Offset(cx, cy))
+            drawCircle(Color(0xFFE6EDF7), radius = outerR, center = Offset(cx, cy))
 
             val viewingToday = Dates.isSameDay(state.viewDateMillis, state.nowMillis)
             if (viewingToday) {
@@ -171,7 +211,7 @@ private fun ClockRing(state: AppState) {
                 val totalMin = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE)
                 val sweep = totalMin / (24f * 60f) * 360f
                 drawArc(
-                    color = Color(0xB82563EB),
+                    color = Color(0x382563EB),
                     startAngle = -90f,
                     sweepAngle = sweep,
                     useCenter = true,
@@ -181,7 +221,7 @@ private fun ClockRing(state: AppState) {
             }
 
             val textPaint = android.graphics.Paint().apply {
-                color = android.graphics.Color.parseColor("#f1f5f9")
+                color = android.graphics.Color.parseColor("#64748B")
                 textAlign = android.graphics.Paint.Align.CENTER
                 isAntiAlias = true
                 typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
@@ -198,7 +238,7 @@ private fun ClockRing(state: AppState) {
                 val y1 = cy + outerR * sin
                 val x2 = cx + innerR * cos
                 val y2 = cy + innerR * sin
-                drawLine(Color(0xFFE2E8F0), Offset(x1, y1), Offset(x2, y2), strokeWidth = 2f)
+                drawLine(Color(0xFFC9D6E8), Offset(x1, y1), Offset(x2, y2), strokeWidth = 2f)
 
                 val tx = cx + txtR * cos
                 val ty = cy + txtR * sin
@@ -215,18 +255,18 @@ private fun ClockRing(state: AppState) {
                 val y1 = cy + innerR * sin
                 val x2 = cx + (outerR + 3f) * cos
                 val y2 = cy + (outerR + 3f) * sin
-                drawLine(Ui.parse(rec.mainColor), Offset(x1, y1), Offset(x2, y2), strokeWidth = 3f)
+                drawLine(Ui.parse(rec.mainColor), Offset(x1, y1), Offset(x2, y2), strokeWidth = 3.5f)
             }
         }
 
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 centerTime(state),
-                color = Ui.Cyan,
+                color = Ui.Primary,
                 fontSize = 30.sp,
                 fontWeight = FontWeight.Bold
             )
-            Text(centerTip(state), color = Ui.TextMid, fontSize = 16.sp)
+            Text(centerTip(state), color = Ui.TextMid, fontSize = 14.sp)
         }
     }
 }
@@ -246,8 +286,8 @@ private fun centerTip(state: AppState): String {
     val endMs = Dates.startOfDay(state.viewDateMillis) + 24 * 60 * 60 * 1000L - 1
     val latest = state.todayLogs().filter { it.timestamp <= (if (viewingToday) state.nowMillis else endMs) }.lastOrNull()
     return when {
-        latest != null -> "最近：${latest.mainName}${if (latest.subName.isNotEmpty()) " · ${latest.subName}" else ""}"
-        viewingToday -> "等待记录"
-        else -> "当日暂无记录"
+        latest != null -> "Latest: ${latest.mainName}${if (latest.subName.isNotEmpty()) " · ${latest.subName}" else ""}"
+        viewingToday -> "No records yet"
+        else -> "No records"
     }
 }
