@@ -5,8 +5,8 @@
 #   ./release.sh 0.2.0                 # tag v0.2.0, default notes
 #   ./release.sh 0.2.0 notes.md        # tag v0.2.0, notes read from notes.md
 #
-# Before running, bump `versionName` in app/build.gradle.kts and
-# `AppInfo.VERSION` in data/Models.kt to the same version.
+# Before running, bump `versionName`/`versionCode` in app/build.gradle.kts and
+# `AppInfo.VERSION` in data/model/AppInfo.kt to the same version.
 set -euo pipefail
 
 VERSION="${1:?usage: ./release.sh <version> [notes-file]}"

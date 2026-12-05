@@ -4,7 +4,7 @@ All notable changes to **24h Time Blocks** are documented here.
 The app follows [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 The persisted/backup data format has its own integer `SCHEMA_VERSION`.
 
-## [Unreleased]
+## [0.5.0] — 2026-12-05
 
 ### Changed
 - Re-architected into layers: Compose screens → per-screen ViewModels →
@@ -185,7 +185,7 @@ The persisted/backup data format has its own integer `SCHEMA_VERSION`.
 - `versionCode` — must increase by at least 1 for every published build.
 - `AppInfo.SCHEMA_VERSION` — increment only when the JSON shape changes in a
   way that older readers cannot handle. When you bump it:
-  1. Add a migration step in `Store.ensureSchema()`.
-  2. Keep `Store` parsers tolerant of both old and new shapes.
+  1. Add a migration step in `StoreSchema.ensure()`.
+  2. Keep the `data/local/*Codec` parsers tolerant of both old and new shapes.
   3. Update the **Data** section here.
 - Tag releases in git, e.g. `git tag -a v2.0.0 -m "24h Time Blocks 2.0.0"`.
