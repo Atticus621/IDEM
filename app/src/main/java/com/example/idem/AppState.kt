@@ -1,5 +1,6 @@
 package com.example.idem
 
+import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -13,6 +14,7 @@ import com.example.idem.data.PositiveTask
 import com.example.idem.data.Store
 import com.example.idem.data.TimeRecord
 import com.example.idem.util.Dates
+import com.example.idem.util.Schedule
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
@@ -376,6 +378,71 @@ class AppState(val store: Store) {
     fun deleteCalendarEvent(id: String) {
         calendarEvents = calendarEvents.filterNot { it.id == id }
         store.saveCalendarEvents(calendarEvents)
+    }
+
+    // ---------- schedule import / export / clear ----------
+    fun exportScheduleJson(): String = store.eventsToJson(calendarEvents).toString(2)
+
+    fun exportScheduleIcs(): String = Schedule.toIcs(calendarEvents)
+
+    /** Incremental: appends parsed events; returns count or -1 on parse error. */
+    fun importScheduleJson(text: String): Int {
+        val parsed = try {
+            val trimmed = text.trimStart()
+            val arr = if (trimmed.startsWith("{")) {
+                // Tolerate a full backup: pull out its calendarEvents array.
+                JSONObject(text).optJSONArray("calendarEvents")
+            } else {
+                JSONArray(text)
+            }
+            store.parseEvents(arr)
+        } catch (e: Exception) {
+            return -1
+        }
+        if (parsed.isEmpty()) return 0
+        calendarEvents = calendarEvents + parsed.map { it.copy(id = genId()) }
+        store.saveCalendarEvents(calendarEvents)
+        return parsed.size
+    }
+
+    /** Incremental: appends parsed ICS events; returns count. */
+    fun importScheduleIcs(text: String): Int {
+        val imported = Schedule.parseIcs(text)
+        if (imported.isEmpty()) return 0
+        calendarEvents = calendarEvents + imported.map { importedToEvent(it) }
+        store.saveCalendarEvents(calendarEvents)
+        return imported.size
+    }
+
+    /** Incremental: reads the system calendar and appends; returns count. */
+    fun importSystemCalendar(context: Context): Int {
+        val from = System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000L
+        val to = System.currentTimeMillis() + 180L * 24 * 60 * 60 * 1000L
+        val imported = Schedule.readSystemCalendar(context, from, to)
+        if (imported.isEmpty()) return 0
+        calendarEvents = calendarEvents + imported.map { importedToEvent(it) }
+        store.saveCalendarEvents(calendarEvents)
+        return imported.size
+    }
+
+    fun clearSchedule() {
+        calendarEvents = emptyList()
+        store.saveCalendarEvents(calendarEvents)
+    }
+
+    private fun importedToEvent(imp: Schedule.Imported): CalendarEvent {
+        val cat = weekMainLabels.firstOrNull { it.name == imp.category }
+        val mainName = cat?.name ?: imp.category.ifEmpty { "导入" }
+        val mainColor = cat?.color ?: imp.color.ifEmpty { "#94a3b8" }
+        return CalendarEvent(
+            id = genId(),
+            mainName = mainName,
+            mainColor = mainColor,
+            subName = imp.name,
+            subColor = "",
+            start = imp.start,
+            end = imp.end
+        )
     }
 
     fun changeWeek(offset: Int) {

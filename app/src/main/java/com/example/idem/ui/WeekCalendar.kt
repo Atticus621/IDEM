@@ -186,30 +186,49 @@ private fun CalendarCell(
             .border(0.5.dp, Color(0xFFEEF2F7))
             .clickable { onAdd() }
     ) {
-        Column(Modifier.fillMaxSize().padding(1.dp)) {
-            events.forEach { ev ->
-                val mins = (ev.end - ev.start) / 60000L
-                val natural = (mins / 60f * height.value - 2f).dp
-                // Keep the chip inside its cell so long events never overlap
-                // the next hour row.
-                val maxH = (height - 2.dp).coerceAtLeast(12.dp)
-                val chipH = natural.coerceIn(12.dp, maxH)
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(chipH)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(Ui.parse(ev.mainColor))
-                        .clickable { onDelete(ev) }
-                        .padding(horizontal = 3.dp, vertical = 1.dp)
-                ) {
-                    Text(
-                        ev.subName.ifEmpty { ev.mainName },
-                        color = Color.White,
-                        fontSize = 8.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+        if (events.isNotEmpty()) {
+            Box(Modifier.fillMaxSize().padding(1.dp)) {
+                // Drawn in list order: later-imported events render on top.
+                events.forEach { ev ->
+                    val mins = (ev.end - ev.start) / 60000L
+                    val natural = (mins / 60f * height.value - 2f).dp
+                    // Keep the chip inside its cell so long events never
+                    // overflow the next hour row.
+                    val maxH = (height - 2.dp).coerceAtLeast(12.dp)
+                    val chipH = natural.coerceIn(12.dp, maxH)
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(chipH)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Ui.parse(ev.mainColor))
+                            .clickable { onDelete(ev) }
+                            .padding(horizontal = 3.dp, vertical = 1.dp)
+                    ) {
+                        Text(
+                            ev.subName.ifEmpty { ev.mainName },
+                            color = Color.White,
+                            fontSize = 8.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                if (events.size > 1) {
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(Ui.Red)
+                            .padding(horizontal = 5.dp, vertical = 1.dp)
+                    ) {
+                        Text(
+                            "${events.size}",
+                            color = Color.White,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
         }

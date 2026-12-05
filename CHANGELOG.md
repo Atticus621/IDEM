@@ -4,6 +4,14 @@ All notable changes to **24h Time Blocks** are documented here.
 The app follows [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 The persisted/backup data format has its own integer `SCHEMA_VERSION`.
 
+## [0.3.0] — 2026-12-05
+
+### Added
+- **Schedule import/export** in Settings: own JSON format, ICS, and one-click
+  import from the system calendar (incremental), plus a one-click clear.
+- **Overlapping events** in the Week view render stacked with the latest import
+  on top and a count badge in the bottom-right corner.
+
 ## [0.2.0] — 2026-12-05
 
 ### Added

@@ -1,9 +1,13 @@
 package com.example.idem.ui
 
+import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,6 +46,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import com.example.idem.AppState
 import com.example.idem.data.AppInfo
 import com.example.idem.data.Defaults
@@ -576,12 +581,133 @@ fun SettingsDialog(state: AppState) {
         AppButton("📤 Export backup", onClick = { showExport = true }, container = Ui.Btn, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(12.dp))
         AppButton("📥 Import backup", onClick = { showImport = true }, container = Ui.Btn, modifier = Modifier.fillMaxWidth())
+
+        Spacer(Modifier.height(18.dp))
+        Text("Schedule", color = Ui.TextHi, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(8.dp))
+        ScheduleSection(state)
+
         Spacer(Modifier.height(20.dp))
         AppButton("Close", onClick = { state.showSettings = false }, container = Ui.Primary, modifier = Modifier.fillMaxWidth(), bold = true)
     }
 
     if (showExport) ExportDialog(state) { showExport = false }
     if (showImport) ImportDialog(state) { showImport = false }
+}
+
+@Composable
+private fun ScheduleSection(state: AppState) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            scope.launch {
+                val n = withContext(Dispatchers.IO) { state.importSystemCalendar(context) }
+                state.alert(if (n <= 0) "No calendar events found." else "Imported $n schedule events.")
+            }
+        } else {
+            state.alert("Calendar permission was denied.")
+        }
+    }
+
+    val fileLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val text = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    }.getOrNull()
+                }
+                if (text.isNullOrBlank()) {
+                    state.alert("Could not read the file.")
+                } else {
+                    val n = if (text.trimStart().startsWith("BEGIN:VCALENDAR", ignoreCase = true)) {
+                        state.importScheduleIcs(text)
+                    } else {
+                        state.importScheduleJson(text)
+                    }
+                    state.alert(
+                        when {
+                            n < 0 -> "Import failed: not valid JSON."
+                            n == 0 -> "No events found in the file."
+                            else -> "Imported $n schedule events."
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    fun share(text: String, mime: String) {
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = mime
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        context.startActivity(Intent.createChooser(intent, "Export schedule"))
+    }
+
+    fun importSystem() {
+        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) ==
+            PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            scope.launch {
+                val n = withContext(Dispatchers.IO) { state.importSystemCalendar(context) }
+                state.alert(if (n <= 0) "No calendar events found." else "Imported $n schedule events.")
+            }
+        } else {
+            permissionLauncher.launch(Manifest.permission.READ_CALENDAR)
+        }
+    }
+
+    AppButton(
+        "🔄 一键导入系统日程",
+        onClick = { importSystem() },
+        container = Ui.PrimarySoft,
+        modifier = Modifier.fillMaxWidth(),
+        textSize = 13
+    )
+    Spacer(Modifier.height(10.dp))
+    AppButton(
+        "📥 导入日程文件 (.ics / .json)",
+        onClick = { fileLauncher.launch(arrayOf("*/*")) },
+        container = Ui.Btn,
+        modifier = Modifier.fillMaxWidth(),
+        textSize = 13
+    )
+    Spacer(Modifier.height(10.dp))
+    AppButton(
+        "📤 导出日程 (.ics)",
+        onClick = { share(state.exportScheduleIcs(), "text/calendar") },
+        container = Ui.Btn,
+        modifier = Modifier.fillMaxWidth(),
+        textSize = 13
+    )
+    Spacer(Modifier.height(10.dp))
+    AppButton(
+        "📤 导出日程 (.json)",
+        onClick = { share(state.exportScheduleJson(), "application/json") },
+        container = Ui.Btn,
+        modifier = Modifier.fillMaxWidth(),
+        textSize = 13
+    )
+    Spacer(Modifier.height(10.dp))
+    AppButton(
+        "🧹 清空日程",
+        onClick = {
+            state.askConfirm("Clear all schedule events?") {
+                state.clearSchedule()
+                state.alert("Schedule cleared.")
+            }
+        },
+        container = Ui.Btn,
+        modifier = Modifier.fillMaxWidth(),
+        textSize = 13
+    )
 }
 
 @Composable
