@@ -51,6 +51,17 @@ class TimeViewModel(
     var selectedSub by mutableStateOf<Label?>(null)
         private set
 
+    /**
+     * Set after a brand-new record is saved so the screen can scroll to it.
+     * Null means no pending scroll (initial load, edits, deletes).
+     */
+    var scrollTargetRecordId by mutableStateOf<String?>(null)
+        private set
+
+    fun consumeScrollTarget() {
+        scrollTargetRecordId = null
+    }
+
     init {
         viewModelScope.launch {
             while (true) {
@@ -150,6 +161,11 @@ class TimeViewModel(
                     displayTime = Dates.fullDateTime(result.millis),
                 )
                 records.upsert(record)
+                // Make the ring / "Latest" label reflect the save immediately
+                // instead of waiting for the next 30-second tick.
+                nowMillis = clock.now()
+                // Bring a newly created record into view; edits stay put.
+                if (editId == null) scrollTargetRecordId = record.id
                 closeRecordDialog()
             }
         }

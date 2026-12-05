@@ -1,0 +1,36 @@
+[
+  {
+    "mainName": "课程",
+    "mainColor": "#3b82f6",
+    "subName": "高等数学",
+    "start": 1796601600000,
+    "end": 1796607000000,
+    "location": "教一楼 101",
+    "remind": false
+  },
+  {
+    "mainName": "实验",
+    "mainColor": "#22c55e",
+    "subName": "大学物理实验",
+    "start": 1796623200000,
+    "end": 1796628600000,
+    "location": "实验楼 102"
+  },
+  {
+    "mainName": "课程",
+    "mainColor": "#3b82f6",
+    "subName": "数据结构",
+    "start": 1796691600000,
+    "end": 1796698800000,
+    "location": "教学楼 C203",
+    "remind": true
+  },
+  {
+    "mainName": "竞赛",
+    "mainColor": "#f97316",
+    "subName": "程序设计竞赛",
+    "start": 1796814000000,
+    "end": 1796821200000,
+    "location": "信息楼报告厅"
+  }
+]

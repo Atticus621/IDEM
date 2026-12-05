@@ -4,7 +4,7 @@
 where the day went, plan the week, and build better habits — with a clean
 white-and-blue, rounded interface.
 
-> **Status:** pre-release (`v0.6.0`). The major version stays at `0` while the
+> **Status:** pre-release (`v0.6.1`). The major version stays at `0` while the
 > app is in testing.
 
 ## Features
@@ -21,6 +21,8 @@ white-and-blue, rounded interface.
   optional "30 minutes before" reminder per event.
 - **Schedule import / export** — one-click import from the system calendar,
   or from `.ics` / `.json` files; export to `.ics` or `.json`; one-click clear.
+  See [docs/SCHEDULE_FORMAT.md](docs/SCHEDULE_FORMAT.md) for the native JSON
+  fields, examples and a generator script.
 - **Grouped labels** — each sub-label belongs to a main label (e.g. Study →
   Class / Practice), and sub-labels can only be chosen after a main is picked.
 - **Habits** — daily tasks with per-day completion history, one-time positive
@@ -55,6 +57,21 @@ Open the project in Android Studio, or from the command line:
 ./gradlew testDebugUnitTest    # JVM regression tests
 ./gradlew lintDebug
 ```
+
+## Schedule file format
+
+IDEM imports/exports a native JSON format (the app's own, versioned with the
+backup) and standard ICS. The full field reference, examples and a Python
+generator live in [`docs/SCHEDULE_FORMAT.md`](docs/SCHEDULE_FORMAT.md).
+
+Ready-to-edit samples:
+
+- [`docs/examples/schedule.json`](docs/examples/schedule.json)
+- [`docs/examples/schedule.ics`](docs/examples/schedule.ics)
+- [`docs/examples/generate_schedule.py`](docs/examples/generate_schedule.py)
+
+In the app, **Settings → Schedule → Native JSON format** opens a template you
+can copy directly.
 
 ## Versioning & data compatibility
 

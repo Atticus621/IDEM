@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -117,6 +118,7 @@ fun SettingsScreen(vm: SettingsViewModel) {
 private fun ScheduleSection(vm: SettingsViewModel) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var showJsonHelp by remember { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -178,6 +180,14 @@ private fun ScheduleSection(vm: SettingsViewModel) {
     )
     Spacer(Modifier.height(10.dp))
     AppButton(
+        "📄 Native JSON format",
+        onClick = { showJsonHelp = true },
+        container = Ui.Btn,
+        modifier = Modifier.fillMaxWidth(),
+        textSize = 13,
+    )
+    Spacer(Modifier.height(10.dp))
+    AppButton(
         "📤 Export schedule (.ics)",
         onClick = { share(vm.exportScheduleIcs(), "text/calendar") },
         container = Ui.Btn,
@@ -200,6 +210,77 @@ private fun ScheduleSection(vm: SettingsViewModel) {
         modifier = Modifier.fillMaxWidth(),
         textSize = 13,
     )
+
+    if (showJsonHelp) ScheduleJsonHelpDialog(vm) { showJsonHelp = false }
+}
+
+private val NATIVE_JSON_TEMPLATE = """
+[
+  {
+    "mainName": "课程",
+    "mainColor": "#3b82f6",
+    "subName": "高等数学",
+    "start": 1796601600000,
+    "end": 1796607000000,
+    "location": "教一楼 101",
+    "remind": false
+  }
+]
+""".trimIndent()
+
+@Composable
+private fun ScheduleJsonHelpDialog(vm: SettingsViewModel, onClose: () -> Unit) {
+    val context = LocalContext.current
+
+    Modal(onDismiss = onClose) {
+        Text("📄 Native Schedule JSON", color = Ui.TextHi, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "A schedule file is a JSON array of events. Import it from Settings → Schedule. " +
+                "`start` and `end` are epoch milliseconds; `end` must be later than `start`.",
+            color = Ui.TextLow,
+            fontSize = 12.sp,
+        )
+        Spacer(Modifier.height(10.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(max = 220.dp)
+                .verticalScroll(rememberScrollState())
+                .clip(RoundedCornerShape(14.dp))
+                .background(Ui.Panel2)
+                .padding(12.dp),
+        ) {
+            Text(
+                NATIVE_JSON_TEMPLATE,
+                color = Ui.TextMid,
+                fontSize = 10.sp,
+                fontFamily = FontFamily.Monospace,
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "mainName = Week category · subName = event title · mainColor = #RRGGBB · " +
+                "location and remind are optional. Import appends; clear the schedule first to avoid duplicates.",
+            color = Ui.TextLow,
+            fontSize = 11.sp,
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "Full guide: docs/SCHEDULE_FORMAT.md",
+            color = Ui.TextLow,
+            fontSize = 11.sp,
+        )
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            AppButton("Copy template", onClick = {
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("schedule", NATIVE_JSON_TEMPLATE))
+                vm.notify("JSON template copied.")
+            }, container = Ui.Primary, modifier = Modifier.weight(1f))
+            AppButton("Close", onClick = onClose, container = Ui.Btn, modifier = Modifier.weight(1f))
+        }
+    }
 }
 
 @Composable

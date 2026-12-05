@@ -53,6 +53,8 @@ Hard rules:
   keys are normalized on read. Schema 5 adds `completionTimes`
   (`date -> epoch millis`); legacy dates may be completed without a time.
 - An intentionally empty label list must stay empty (key presence matters).
+- Schedule import/export formats, examples and a generator:
+  `docs/SCHEDULE_FORMAT.md`.
 
 ## Style
 

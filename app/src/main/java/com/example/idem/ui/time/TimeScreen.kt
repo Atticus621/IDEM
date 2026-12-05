@@ -18,10 +18,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
@@ -52,6 +54,17 @@ fun TimeScreen(vm: TimeViewModel) {
     val allRecords by vm.allRecords.collectAsState()
     val logs = remember(allRecords, vm.viewDateMillis) {
         RecordQueries.forDay(allRecords, vm.viewDateMillis)
+    }
+    val listState = rememberLazyListState()
+    val scrollTarget = vm.scrollTargetRecordId
+
+    // After adding a record, reveal it instead of leaving the list at the top.
+    LaunchedEffect(scrollTarget, logs) {
+        if (scrollTarget != null) {
+            val index = logs.indexOfFirst { it.id == scrollTarget }
+            if (index >= 0) listState.animateScrollToItem(index)
+            vm.consumeScrollTarget()
+        }
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -144,7 +157,7 @@ fun TimeScreen(vm: TimeViewModel) {
             if (logs.isEmpty()) {
                 EmptyTip("No records yet today. Tap below to add one.")
             } else {
-                LazyColumn {
+                LazyColumn(state = listState) {
                     // Oldest first: newly generated records appear at the bottom.
                     items(logs, key = { it.id }) { record ->
                         LogItem(

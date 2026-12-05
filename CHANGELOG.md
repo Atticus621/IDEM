@@ -4,6 +4,17 @@ All notable changes to **24h Time Blocks** are documented here.
 The app follows [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 The persisted/backup data format has its own integer `SCHEMA_VERSION`.
 
+## [0.6.1] — 2026-12-05
+
+### Added
+- `docs/SCHEDULE_FORMAT.md`: native schedule JSON and ICS reference, sample
+  files under `docs/examples/`, and a Python generator.
+- Settings → Schedule → **Native JSON format** shows a copyable template.
+
+### Fixed
+- A newly created time record scrolls into view instead of being left below the
+  fold; the ring and "Latest" label refresh immediately after saving.
+
 ## [0.6.0] — 2026-12-05
 
 ### Changed
