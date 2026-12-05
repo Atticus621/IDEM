@@ -4,15 +4,23 @@
 where the day went, plan the week, and build better habits — with a clean
 white-and-blue, rounded interface.
 
-> **Status:** pre-release (`v0.1.0`). The major version stays at `0` while the
+> **Status:** pre-release (`v0.4.0`). The major version stays at `0` while the
 > app is in testing.
 
 ## Features
 
-- **Time Ring** — a 24-hour ring that shows the current time and every record
-  for the selected day.
-- **Week Calendar** — the full week fits the phone screen; tap the date range
-  to jump to any week, tap a cell to add an event, or tap an event to delete it.
+- **Time Ring** — a 24-hour ring showing the current time and every record for
+  the selected day, each label colouring its own segment.
+- **Week Calendar** — the whole week fits the phone screen; tap a cell to add
+  an event, or tap an event to edit/delete it. Overlapping events stack with a
+  count badge.
+- **Week categories** — every event belongs to a category (考试 / 竞赛 / 课程 /
+  实验 by default) that sets its colour; add, rename, recolour or delete
+  categories from the event dialog.
+- **Event details** — an optional free-text location (`name@room`) and an
+  optional "30 minutes before" reminder per event.
+- **Schedule import / export** — one-click import from the system calendar,
+  or from `.ics` / `.json` files; export to `.ics` or `.json`; one-click clear.
 - **Grouped labels** — each sub-label belongs to a main label (e.g. Study →
   Class / Practice), and sub-labels can only be chosen after a main is picked.
 - **Habits** — daily tasks with per-day completion history, one-time positive
@@ -21,7 +29,7 @@ white-and-blue, rounded interface.
   sub-label, colour, date and time; the ring updates immediately.
 - **Versioned backups** — export/import JSON with schema migration support.
 - **Self-update** — Settings → Check for updates downloads and installs a newer
-  APK from the GitHub releases.
+  APK from the GitHub releases, with download progress.
 - **Local-first** — everything is stored on-device, no account; the only
   network call is checking for updates.
 
@@ -61,15 +69,15 @@ When changing the data shape, bump `SCHEMA_VERSION`, add the rewrite to
 
 | Time Ring | Week | Habits |
 | --- | --- | --- |
-| ![Time Ring](screenshots/v2/01_time_ring.png) | ![Week](screenshots/v2/02_week.png) | ![Habits](screenshots/v2/03_habits.png) |
+| ![Time Ring](screenshots/v3/01_time_ring.png) | ![Week](screenshots/v3/02_week.png) | ![Habits](screenshots/v3/03_habits.png) |
 
-| Add record | Grouped labels | Edit timestamp |
+| Add record | Week event | Week categories |
 | --- | --- | --- |
-| ![Add record](screenshots/v2/04_add_record.png) | ![Sub-labels](screenshots/v2/06_sub_picker.png) | ![Edit record](screenshots/v2/08_edit_record.png) |
+| ![Add record](screenshots/v3/04_add_record.png) | ![Week event](screenshots/v3/05_week_event.png) | ![Week categories](screenshots/v3/06_week_categories.png) |
 
-| Launcher icon | Settings |
-| --- | --- |
-| ![Icon](screenshots/v2/10_icon.png) | ![Settings](screenshots/v2/09_settings.png) |
+| Settings |
+| --- |
+| ![Settings](screenshots/v3/07_settings.png) |
 
 ## Prototype
 
