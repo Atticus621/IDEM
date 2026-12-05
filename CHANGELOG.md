@@ -4,6 +4,13 @@ All notable changes to **24h Time Blocks** are documented here.
 The app follows [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 The persisted/backup data format has its own integer `SCHEMA_VERSION`.
 
+## [0.3.1] — 2026-12-05
+
+### Changed
+- Week events open an edit dialog when tapped (instead of deleting directly);
+  the dialog includes a delete button. Overlapping events show a picker to
+  choose which one to edit.
+
 ## [0.3.0] — 2026-12-05
 
 ### Added

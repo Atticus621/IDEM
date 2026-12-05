@@ -149,11 +149,8 @@ fun WeekCalendarPanel(state: AppState) {
                                 height = hourH,
                                 events = cellEvents,
                                 onAdd = { state.openCalendarEventModal(cellStart) },
-                                onDelete = { ev ->
-                                    state.askConfirm("\"${ev.mainName}\"\nDelete this calendar event?") {
-                                        state.deleteCalendarEvent(ev.id)
-                                    }
-                                }
+                                onEdit = { ev -> state.openEditCalendarEvent(ev.id) },
+                                onSelect = { evs -> state.openEventPicker(evs) }
                             )
                         }
                     }
@@ -162,7 +159,7 @@ fun WeekCalendarPanel(state: AppState) {
         }
 
         Text(
-            "Tap the week range to jump to any week. Tap an empty cell to add an event; tap an event to delete it.",
+            "Tap an empty cell to add an event; tap an event to edit it.",
             fontSize = 11.sp,
             color = Ui.TextLow,
             modifier = Modifier.padding(top = 8.dp, start = 2.dp)
@@ -176,7 +173,8 @@ private fun CalendarCell(
     height: Dp,
     events: List<CalendarEvent>,
     onAdd: () -> Unit,
-    onDelete: (CalendarEvent) -> Unit
+    onEdit: (CalendarEvent) -> Unit,
+    onSelect: (List<CalendarEvent>) -> Unit
 ) {
     Box(
         Modifier
@@ -202,7 +200,9 @@ private fun CalendarCell(
                             .height(chipH)
                             .clip(RoundedCornerShape(6.dp))
                             .background(Ui.parse(ev.mainColor))
-                            .clickable { onDelete(ev) }
+                            .clickable {
+                                if (events.size > 1) onSelect(events) else onEdit(ev)
+                            }
                             .padding(horizontal = 3.dp, vertical = 1.dp)
                     ) {
                         Text(

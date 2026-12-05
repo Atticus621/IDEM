@@ -187,17 +187,21 @@ fun RecordDialog(state: AppState) {
 
 @Composable
 fun CalendarEventDialog(state: AppState) {
-    val startBase = state.pendingCalendarStart ?: System.currentTimeMillis()
+    val editing = state.editingCalendarEvent()
+    val isEditing = editing != null
+
+    val startBase = state.pendingCalendarStart ?: editing?.start ?: System.currentTimeMillis()
+    val endBase = editing?.end ?: (startBase + 60 * 60 * 1000L)
     val startCal = Calendar.getInstance().apply { timeInMillis = startBase }
-    var name by remember { mutableStateOf("") }
+    val endCal = Calendar.getInstance().apply { timeInMillis = endBase }
+    var name by remember { mutableStateOf(editing?.subName ?: "") }
     var startHour by remember { mutableStateOf(Dates.pad2(startCal.get(Calendar.HOUR_OF_DAY))) }
     var startMinute by remember { mutableStateOf(Dates.pad2(startCal.get(Calendar.MINUTE))) }
-    val endCal = Calendar.getInstance().apply { timeInMillis = startBase + 60 * 60 * 1000L }
     var endHour by remember { mutableStateOf(Dates.pad2(endCal.get(Calendar.HOUR_OF_DAY))) }
     var endMinute by remember { mutableStateOf(Dates.pad2(endCal.get(Calendar.MINUTE))) }
 
     Modal(onDismiss = { state.closeCalendarEventModal() }) {
-        Text("📅 Add Event", color = Ui.TextHi, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        Text(if (isEditing) "✏️ Edit Event" else "📅 Add Event", color = Ui.TextHi, fontSize = 19.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(18.dp))
 
         Text("Category", color = Ui.TextMid, fontSize = 13.sp, fontWeight = FontWeight.Medium)
@@ -266,6 +270,22 @@ fun CalendarEventDialog(state: AppState) {
             modifier = Modifier.padding(top = 5.dp)
         )
 
+        if (isEditing) {
+            Spacer(Modifier.height(14.dp))
+            AppButton(
+                "🗑 Delete event",
+                onClick = {
+                    state.askConfirm("Delete this event?") {
+                        state.editingEventId?.let { state.deleteCalendarEvent(it) }
+                        state.closeCalendarEventModal()
+                    }
+                },
+                container = Ui.Red,
+                modifier = Modifier.fillMaxWidth(),
+                textSize = 14
+            )
+        }
+
         Spacer(Modifier.height(22.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             AppButton(
@@ -313,6 +333,62 @@ private fun WeekLabelChip(label: Label, selected: Boolean, onClick: () -> Unit) 
             fontSize = 13.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
         )
+    }
+}
+
+@Composable
+fun EventPickerDialog(state: AppState) {
+    Modal(onDismiss = { state.closeEventPicker() }) {
+        Text("Select event", color = Ui.TextHi, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "These events overlap. Tap one to edit it.",
+            color = Ui.TextLow,
+            fontSize = 12.sp
+        )
+        Spacer(Modifier.height(10.dp))
+
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(max = 300.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            state.pickerEvents.forEach { ev ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable {
+                            val id = ev.id
+                            state.closeEventPicker()
+                            state.openEditCalendarEvent(id)
+                        }
+                        .padding(vertical = 10.dp, horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        Modifier
+                            .size(12.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(Ui.parse(ev.mainColor))
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(ev.subName.ifEmpty { ev.mainName }, color = Ui.TextHi, fontSize = 14.sp)
+                        Text(
+                            "${Dates.hhmm(ev.start)} – ${Dates.hhmm(ev.end)} · ${ev.mainName}",
+                            color = Ui.TextLow,
+                            fontSize = 12.sp
+                        )
+                    }
+                    Text("✎", color = Ui.Primary, fontSize = 16.sp)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
+        AppButton("Close", onClick = { state.closeEventPicker() }, container = Ui.Btn, modifier = Modifier.fillMaxWidth())
     }
 }
 

@@ -52,6 +52,11 @@ class AppState(val store: Store) {
     // Non-null while editing an existing record through the shared record modal.
     var editingRecordId by mutableStateOf<String?>(null)
 
+    // Non-null while editing a Week event through the calendar-event modal.
+    var editingEventId by mutableStateOf<String?>(null)
+    var showEventPicker by mutableStateOf(false)
+    var pickerEvents by mutableStateOf<List<CalendarEvent>>(emptyList())
+
     var confirmMessage by mutableStateOf<String?>(null)
     var confirmAction by mutableStateOf<(() -> Unit)?>(null)
     var alertMessage by mutableStateOf<String?>(null)
@@ -189,6 +194,19 @@ class AppState(val store: Store) {
     fun openCalendarEventModal(startMillis: Long) {
         pendingCalendarStart = startMillis
         selectedWeekMain = weekMainLabels.firstOrNull()
+        editingEventId = null
+        showCalendarEventModal = true
+    }
+
+    fun editingCalendarEvent(): CalendarEvent? = calendarEvents.firstOrNull { it.id == editingEventId }
+
+    /** Opens the event modal pre-filled with the event's own data. */
+    fun openEditCalendarEvent(id: String) {
+        val ev = calendarEvents.firstOrNull { it.id == id } ?: return
+        editingEventId = id
+        selectedWeekMain = weekMainLabels.firstOrNull { it.name == ev.mainName }
+            ?: Label(ev.mainName, ev.mainColor)
+        pendingCalendarStart = ev.start
         showCalendarEventModal = true
     }
 
@@ -196,6 +214,17 @@ class AppState(val store: Store) {
         showCalendarEventModal = false
         selectedWeekMain = null
         pendingCalendarStart = null
+        editingEventId = null
+    }
+
+    fun openEventPicker(events: List<CalendarEvent>) {
+        pickerEvents = events
+        showEventPicker = true
+    }
+
+    fun closeEventPicker() {
+        showEventPicker = false
+        pickerEvents = emptyList()
     }
 
     fun saveRecord(hourText: String, minuteText: String): String? {
@@ -320,19 +349,37 @@ class AppState(val store: Store) {
         }.timeInMillis
         if (end <= start) return "End time must be after start time."
 
-        val ev = CalendarEvent(
-            id = genId(),
-            mainName = main.name,
-            mainColor = main.color,
-            subName = n,
-            subColor = "",
-            start = start,
-            end = end
-        )
-        calendarEvents = calendarEvents + ev
+        val editId = editingEventId
+        if (editId != null) {
+            calendarEvents = calendarEvents.map {
+                if (it.id == editId) {
+                    it.copy(
+                        mainName = main.name,
+                        mainColor = main.color,
+                        subName = n,
+                        subColor = "",
+                        start = start,
+                        end = end
+                    )
+                } else {
+                    it
+                }
+            }
+        } else {
+            calendarEvents = calendarEvents + CalendarEvent(
+                id = genId(),
+                mainName = main.name,
+                mainColor = main.color,
+                subName = n,
+                subColor = "",
+                start = start,
+                end = end
+            )
+        }
         store.saveCalendarEvents(calendarEvents)
         selectedWeekMain = null
         pendingCalendarStart = null
+        editingEventId = null
         showCalendarEventModal = false
         return null
     }
