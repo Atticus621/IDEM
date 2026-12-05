@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -31,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.idem.AppState
@@ -46,7 +49,12 @@ import com.example.idem.data.AppInfo
 import com.example.idem.data.Defaults
 import com.example.idem.data.Label
 import com.example.idem.util.Dates
+import com.example.idem.util.Updater
+import java.io.File
 import java.util.Calendar
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 // ---------------- Record modal ----------------
 
@@ -216,18 +224,75 @@ fun EditRecordDialog(state: AppState) {
     val startCal = remember(rec.id) { Calendar.getInstance().apply { timeInMillis = rec.timestamp } }
     var hourText by remember(rec.id) { mutableStateOf(Dates.pad2(startCal.get(Calendar.HOUR_OF_DAY))) }
     var minuteText by remember(rec.id) { mutableStateOf(Dates.pad2(startCal.get(Calendar.MINUTE))) }
+    var mainName by remember(rec.id) { mutableStateOf(rec.mainName) }
+    var mainColor by remember(rec.id) { mutableStateOf(rec.mainColor) }
+    var subName by remember(rec.id) { mutableStateOf(rec.subName) }
+    var subColor by remember(rec.id) { mutableStateOf(rec.subColor) }
+    var showPalette by remember(rec.id) { mutableStateOf(false) }
     val context = LocalContext.current
 
     Modal(onDismiss = { state.closeEditRecord() }) {
-        Text("✏️ Edit Record Time", color = Ui.TextHi, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(6.dp))
-        Text(
-            if (rec.subName.isNotEmpty()) "${rec.mainName} · ${rec.subName}" else rec.mainName,
-            color = Ui.TextMid,
-            fontSize = 13.sp
-        )
-        Spacer(Modifier.height(18.dp))
+        Text("✏️ Edit Record", color = Ui.TextHi, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(14.dp))
 
+        Text("Main label", color = Ui.TextMid, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(6.dp))
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            state.mainLabels.forEach { label ->
+                LabelChip(label.name, label.color, label.name == mainName) {
+                    mainName = label.name
+                    mainColor = label.color
+                    if (subName.isNotEmpty() && state.subLabels.none { it.name == subName && it.parent == label.name }) {
+                        subName = ""
+                        subColor = ""
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Text("Sub-label", color = Ui.TextMid, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(6.dp))
+        val mainLabel = state.mainLabels.firstOrNull { it.name == mainName }
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            LabelChip("None", "#94a3b8", subName.isEmpty()) {
+                subName = ""
+                subColor = ""
+            }
+            state.subLabelsFor(mainLabel).forEach { label ->
+                LabelChip(label.name, label.color, label.name == subName) {
+                    subName = label.name
+                    subColor = label.color
+                }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Text("Segment color", color = Ui.TextMid, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Ui.parse(mainColor))
+                    .clickable { showPalette = !showPalette }
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(mainColor, color = Ui.TextMid, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        }
+        if (showPalette) {
+            Spacer(Modifier.height(8.dp))
+            PaletteGrid(mainColor) { hex -> mainColor = hex }
+        }
+
+        Spacer(Modifier.height(12.dp))
         Text("Date", color = Ui.TextMid, fontSize = 13.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(6.dp))
         AppButton(
@@ -251,7 +316,7 @@ fun EditRecordDialog(state: AppState) {
             modifier = Modifier.fillMaxWidth()
         )
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp))
         Text("Time", color = Ui.TextMid, fontSize = 13.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -283,7 +348,7 @@ fun EditRecordDialog(state: AppState) {
             AppButton(
                 "Update",
                 onClick = {
-                    val err = state.updateRecordTime(dateMillis, hourText, minuteText)
+                    val err = state.updateRecord(dateMillis, hourText, minuteText, mainName, mainColor, subName, subColor)
                     if (err != null) state.alert(err)
                 },
                 container = Ui.Primary,
@@ -299,6 +364,37 @@ fun EditRecordDialog(state: AppState) {
                 textSize = 15
             )
         }
+    }
+}
+
+@Composable
+private fun LabelChip(
+    name: String,
+    colorHex: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (selected) Ui.PrimarySoft else Ui.Btn)
+            .clickable { onClick() }
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier
+                .size(10.dp)
+                .clip(CircleShape)
+                .background(Ui.parse(colorHex))
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            name,
+            color = if (selected) Ui.Primary else Ui.TextMid,
+            fontSize = 13.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+        )
     }
 }
 
@@ -500,6 +596,9 @@ private fun PaletteGrid(selected: String, onPick: (String) -> Unit) {
 fun SettingsDialog(state: AppState) {
     var showExport by remember { mutableStateOf(false) }
     var showImport by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     Modal(onDismiss = { state.showSettings = false }) {
         Text("⚙ Settings", color = Ui.TextHi, fontSize = 19.sp, fontWeight = FontWeight.Bold)
@@ -510,6 +609,45 @@ fun SettingsDialog(state: AppState) {
             fontSize = 12.sp
         )
         Spacer(Modifier.height(18.dp))
+
+        AppButton(
+            "🔄 Check for updates",
+            onClick = {
+                busy = "Checking…"
+                scope.launch {
+                    val release = withContext(Dispatchers.IO) { Updater.latestRelease() }
+                    busy = null
+                    when {
+                        release == null -> state.alert("Could not reach the update server. Check your connection.")
+                        release.apkUrl == null -> state.alert("Latest version ${release.version} has no APK to download yet.")
+                        !Updater.isNewer(release.version, AppInfo.VERSION) -> state.alert("You're up to date (v${AppInfo.VERSION}).")
+                        else -> state.askConfirm("New version ${release.version} is available (current ${AppInfo.VERSION}). Download and install?") {
+                            busy = "Downloading…"
+                            scope.launch {
+                                val file = File(context.cacheDir, "update.apk")
+                                val ok = withContext(Dispatchers.IO) { Updater.downloadApk(release.apkUrl, file) }
+                                busy = null
+                                if (ok) Updater.install(context, file) else state.alert("Download failed. Please try again.")
+                            }
+                        }
+                    }
+                }
+            },
+            container = Ui.PrimarySoft,
+            modifier = Modifier.fillMaxWidth(),
+            enabled = busy == null
+        )
+        if (busy != null) {
+            Text(
+                busy!!,
+                color = Ui.TextMid,
+                fontSize = 12.sp,
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                textAlign = TextAlign.Center
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
         AppButton(
             "🧹 Clear all data",
             onClick = {

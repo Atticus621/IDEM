@@ -275,7 +275,7 @@ class AppState(val store: Store) {
         store.saveRecords(records)
     }
 
-    // ---------- edit existing record timestamp ----------
+    // ---------- edit existing record ----------
     fun editingRecord(): TimeRecord? = records.firstOrNull { it.id == editingRecordId }
 
     fun openEditRecord(id: String) {
@@ -289,12 +289,23 @@ class AppState(val store: Store) {
     }
 
     /**
-     * Move a record to a new date + hour/minute. Returns an error message on
-     * failure, or null on success (and closes the editor).
+     * Update every editable field of a record: date + time, main/sub label and
+     * the segment colour. Returns an error message on failure, or null on
+     * success (and closes the editor).
      */
-    fun updateRecordTime(dateMillis: Long, hourText: String, minuteText: String): String? {
+    fun updateRecord(
+        dateMillis: Long,
+        hourText: String,
+        minuteText: String,
+        mainName: String,
+        mainColor: String,
+        subName: String,
+        subColor: String
+    ): String? {
         val id = editingRecordId ?: return "No record selected."
         if (records.none { it.id == id }) return "Record not found."
+        val trimmedMain = mainName.trim()
+        if (trimmedMain.isEmpty()) return "Please choose a main label."
         val h = hourText.toIntOrNull()
         val m = minuteText.toIntOrNull()
         if (h == null || m == null || h !in 0..23 || m !in 0..59) {
@@ -309,7 +320,18 @@ class AppState(val store: Store) {
         }
         val newTs = c.timeInMillis
         records = records.map {
-            if (it.id == id) it.copy(timestamp = newTs, displayTime = Dates.fullDateTime(newTs)) else it
+            if (it.id == id) {
+                it.copy(
+                    timestamp = newTs,
+                    displayTime = Dates.fullDateTime(newTs),
+                    mainName = trimmedMain,
+                    mainColor = mainColor,
+                    subName = subName.trim(),
+                    subColor = subColor
+                )
+            } else {
+                it
+            }
         }.sortedBy { it.timestamp }
         store.saveRecords(records)
         closeEditRecord()
@@ -364,12 +386,20 @@ class AppState(val store: Store) {
     fun addDailyTask(name: String) {
         val n = name.trim()
         if (n.isEmpty()) return
-        dailyTasks = dailyTasks + DailyTask(genId(), n, false)
+        dailyTasks = dailyTasks + DailyTask(genId(), n)
         store.saveDailyTasks(dailyTasks)
     }
 
     fun toggleDaily(id: String) {
-        dailyTasks = dailyTasks.map { if (it.id == id) it.copy(done = !it.done) else it }
+        val today = Dates.todayStr()
+        dailyTasks = dailyTasks.map {
+            if (it.id == id) {
+                val dates = if (today in it.completedDates) it.completedDates - today else it.completedDates + today
+                it.copy(completedDates = dates)
+            } else {
+                it
+            }
+        }
         store.saveDailyTasks(dailyTasks)
     }
 
@@ -488,7 +518,7 @@ class AppState(val store: Store) {
             calendarEvents = store.parseEvents(eventsArr)
 
             val importedDaily: List<DailyTask>? = when (daily) {
-                is JSONObject -> store.parseTasks(daily.optJSONArray("tasks"))
+                is JSONObject -> store.parseTasks(daily.optJSONArray("tasks"), daily.optString("lastReset"))
                 is JSONArray -> store.parseTasks(daily)
                 else -> null
             }

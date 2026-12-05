@@ -91,7 +91,16 @@ class Store(context: Context) {
 
     fun tasksToJson(list: List<DailyTask>): JSONArray {
         val arr = JSONArray()
-        list.forEach { arr.put(JSONObject().put("id", it.id).put("name", it.name).put("done", it.done)) }
+        list.forEach {
+            val dates = JSONArray()
+            it.completedDates.forEach { d -> dates.put(d) }
+            arr.put(
+                JSONObject()
+                    .put("id", it.id)
+                    .put("name", it.name)
+                    .put("completedDates", dates)
+            )
+        }
         return arr
     }
 
@@ -182,14 +191,28 @@ class Store(context: Context) {
         }
     }
 
-    fun parseTasks(arr: JSONArray?): List<DailyTask> {
+    fun parseTasks(arr: JSONArray?, legacyDoneDate: String = ""): List<DailyTask> {
         if (arr == null) return emptyList()
+        val fallbackDate = legacyDoneDate.ifEmpty { Dates.todayStr() }
         return buildList {
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
                 val name = o.optString("name")
                 if (name.isEmpty()) continue
-                add(DailyTask(o.optString("id"), name, o.optBoolean("done", false)))
+                val dates = buildSet {
+                    val completed = o.optJSONArray("completedDates")
+                    if (completed != null) {
+                        for (k in 0 until completed.length()) {
+                            val d = completed.optString(k)
+                            if (d.isNotEmpty()) add(d)
+                        }
+                    } else if (o.optBoolean("done", false)) {
+                        // Legacy single-flag task: its `done` state maps to the
+                        // last day it was used (or today).
+                        add(fallbackDate)
+                    }
+                }
+                add(DailyTask(o.optString("id"), name, dates))
             }
         }
     }
@@ -281,25 +304,12 @@ class Store(context: Context) {
     fun saveCalendarEvents(list: List<CalendarEvent>) = put("calendarEvents", eventsToJson(list).toString())
 
     fun loadDailyTasks(): List<DailyTask> {
-        val raw = get("dailyTasks")
-        val today = Dates.todayStr()
-        var lastReset = ""
-        var tasks: List<DailyTask> = emptyList()
-        if (raw != null) {
-            try {
-                val o = JSONObject(raw)
-                lastReset = o.optString("lastReset")
-                tasks = parseTasks(o.optJSONArray("tasks"))
-            } catch (e: Exception) {
-                tasks = emptyList()
-            }
-        }
-        return if (lastReset != today) {
-            val reset = tasks.map { it.copy(done = false) }
-            saveDailyTasks(reset)
-            reset
-        } else {
-            tasks
+        val raw = get("dailyTasks") ?: return emptyList()
+        return try {
+            val o = JSONObject(raw)
+            parseTasks(o.optJSONArray("tasks"), o.optString("lastReset"))
+        } catch (e: Exception) {
+            emptyList()
         }
     }
 

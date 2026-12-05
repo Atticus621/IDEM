@@ -4,6 +4,24 @@ All notable changes to **24h Time Blocks** are documented here.
 The app follows [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 The persisted/backup data format has its own integer `SCHEMA_VERSION`.
 
+## [0.1.0] — 2026-12-05
+
+### Added
+- **Coloured time segments** — the Time Ring is covered by the colour of the
+  active label. Each segment runs from one record to the next (or to now), and
+  the last record's colour carries across midnight, so 23:45 "Sleep" stays grey
+  until the next record.
+- **Edit record labels & colour** — the edit dialog now changes main label,
+  sub-label, segment colour, date and time, and the ring updates immediately.
+- **Daily-task history** — completion is stored per day; the Daily tab can
+  browse any past day's completion (read-only) and keep editing today's.
+- **Self-update** — Settings → Check for updates checks the GitHub releases and
+  downloads + installs a newer APK directly.
+
+### Data
+- **Schema v4**: daily tasks store `completedDates` (per-day history) instead
+  of a single resetting `done` flag.
+
 ## [2.2.0] — 2026-12-05
 
 ### Changed

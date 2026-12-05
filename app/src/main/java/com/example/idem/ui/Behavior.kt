@@ -1,5 +1,6 @@
 package com.example.idem.ui
 
+import android.app.DatePickerDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -28,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -37,6 +40,7 @@ import com.example.idem.data.DailyTask
 import com.example.idem.data.NegativeBehavior
 import com.example.idem.data.PositiveTask
 import com.example.idem.util.Dates
+import java.util.Calendar
 
 @Composable
 fun BehaviorPanel(state: AppState) {
@@ -117,23 +121,93 @@ private fun ListCard(
 @Composable
 private fun DailyPanel(state: AppState) {
     var text by remember { mutableStateOf("") }
+    var viewDay by remember { mutableStateOf(Dates.startOfDay(System.currentTimeMillis())) }
+    val context = LocalContext.current
+    val dateStr = Dates.dateStr(viewDay)
+    val isToday = Dates.isSameDay(viewDay, System.currentTimeMillis())
+
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            AppTextField(text, { text = it }, Modifier.weight(1f), placeholder = "Add a daily task (resets each day)")
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(Ui.Panel2)
+                    .clickable { viewDay = Dates.addDays(viewDay, -1) },
+                contentAlignment = Alignment.Center
+            ) { Text("←", color = Ui.TextHi, fontSize = 16.sp) }
+
             Spacer(Modifier.width(8.dp))
-            AppButton("＋ Add", onClick = {
-                if (text.trim().isNotEmpty()) {
-                    state.addDailyTask(text)
-                    text = ""
-                }
-            }, textSize = 13, bold = true)
+
+            Text(
+                if (isToday) "$dateStr · Today" else dateStr,
+                Modifier
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(Ui.Panel2)
+                    .clickable {
+                        val c = Calendar.getInstance().apply { timeInMillis = viewDay }
+                        DatePickerDialog(
+                            context,
+                            { _, y, m, d ->
+                                viewDay = Calendar.getInstance().apply {
+                                    set(y, m, d, 0, 0, 0)
+                                    set(Calendar.MILLISECOND, 0)
+                                }.timeInMillis
+                            },
+                            c.get(Calendar.YEAR),
+                            c.get(Calendar.MONTH),
+                            c.get(Calendar.DAY_OF_MONTH)
+                        ).show()
+                    }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                color = Ui.TextHi,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium
+            )
+
+            Spacer(Modifier.width(8.dp))
+
+            Box(
+                Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(Ui.Panel2)
+                    .clickable { viewDay = Dates.addDays(viewDay, 1) },
+                contentAlignment = Alignment.Center
+            ) { Text("→", color = Ui.TextHi, fontSize = 16.sp) }
         }
-        Spacer(Modifier.height(12.dp))
-        ListCard(Modifier.weight(1f), "No daily tasks yet. Add one above.", state.dailyTasks.isEmpty()) {
+
+        Spacer(Modifier.height(10.dp))
+
+        if (isToday) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                AppTextField(text, { text = it }, Modifier.weight(1f), placeholder = "Add a daily task")
+                Spacer(Modifier.width(8.dp))
+                AppButton("＋ Add", onClick = {
+                    if (text.trim().isNotEmpty()) {
+                        state.addDailyTask(text)
+                        text = ""
+                    }
+                }, textSize = 13, bold = true)
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+
+        ListCard(
+            Modifier.weight(1f),
+            if (isToday) "No daily tasks yet. Add one above." else "Nothing recorded for this day.",
+            state.dailyTasks.isEmpty()
+        ) {
             LazyColumn(Modifier.fillMaxSize()) {
                 items(state.dailyTasks, key = { it.id }) { t ->
                     DailyTaskRow(
                         t = t,
+                        done = dateStr in t.completedDates,
+                        editable = isToday,
                         onToggle = { state.toggleDaily(t.id) },
                         onDelete = {
                             state.askConfirm("Delete this daily task?") { state.delDaily(t.id) }
@@ -146,7 +220,13 @@ private fun DailyPanel(state: AppState) {
 }
 
 @Composable
-private fun DailyTaskRow(t: DailyTask, onToggle: () -> Unit, onDelete: () -> Unit) {
+private fun DailyTaskRow(
+    t: DailyTask,
+    done: Boolean,
+    editable: Boolean,
+    onToggle: () -> Unit,
+    onDelete: () -> Unit
+) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -154,25 +234,27 @@ private fun DailyTaskRow(t: DailyTask, onToggle: () -> Unit, onDelete: () -> Uni
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            if (t.done) "☑" else "☐",
-            Modifier.clickable { onToggle() },
-            color = if (t.done) Ui.Green else Ui.TextMid,
+            if (done) "☑" else "☐",
+            if (editable) Modifier.clickable { onToggle() } else Modifier,
+            color = if (done) Ui.Green else Ui.TextMid,
             fontSize = 20.sp
         )
         Spacer(Modifier.width(10.dp))
         Text(
             t.name,
             Modifier.weight(1f),
-            color = if (t.done) Ui.TextLow else Ui.TextHi,
+            color = if (done) Ui.TextLow else Ui.TextHi,
             fontSize = 14.sp,
-            textDecoration = if (t.done) TextDecoration.LineThrough else TextDecoration.None
+            textDecoration = if (done) TextDecoration.LineThrough else TextDecoration.None
         )
-        Text(
-            "✕",
-            Modifier.clickable { onDelete() }.padding(start = 6.dp),
-            color = Ui.Red,
-            fontSize = 16.sp
-        )
+        if (editable) {
+            Text(
+                "✕",
+                Modifier.clickable { onDelete() }.padding(start = 6.dp),
+                color = Ui.Red,
+                fontSize = 16.sp
+            )
+        }
     }
 }
 

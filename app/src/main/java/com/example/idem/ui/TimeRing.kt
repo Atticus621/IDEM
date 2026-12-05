@@ -205,19 +205,22 @@ private fun ClockRing(state: AppState) {
 
             drawCircle(Color(0xFFE6EDF7), radius = outerR, center = Offset(cx, cy))
 
-            val viewingToday = Dates.isSameDay(state.viewDateMillis, state.nowMillis)
-            if (viewingToday) {
-                val c = Calendar.getInstance().apply { timeInMillis = state.nowMillis }
-                val totalMin = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE)
-                val sweep = totalMin / (24f * 60f) * 360f
-                drawArc(
-                    color = Color(0x382563EB),
-                    startAngle = -90f,
-                    sweepAngle = sweep,
-                    useCenter = true,
-                    topLeft = Offset(cx - outerR, cy - outerR),
-                    size = Size(outerR * 2, outerR * 2)
-                )
+            val dayStart = Dates.startOfDay(state.viewDateMillis)
+            ringSegments(state, dayStart).forEach { seg ->
+                val startMin = (seg.start - dayStart) / 60000.0
+                val endMin = (seg.end - dayStart) / 60000.0
+                val startAngle = (startMin / (24.0 * 60.0) * 360.0 - 90.0).toFloat()
+                val sweep = ((endMin - startMin) / (24.0 * 60.0) * 360.0).toFloat()
+                if (sweep > 0f) {
+                    drawArc(
+                        color = seg.color,
+                        startAngle = startAngle,
+                        sweepAngle = sweep,
+                        useCenter = true,
+                        topLeft = Offset(cx - outerR, cy - outerR),
+                        size = Size(outerR * 2, outerR * 2)
+                    )
+                }
             }
 
             val textPaint = android.graphics.Paint().apply {
@@ -269,6 +272,53 @@ private fun ClockRing(state: AppState) {
             Text(centerTip(state), color = Ui.TextMid, fontSize = 14.sp)
         }
     }
+}
+
+/** One coloured arc of the ring, covering [start] .. [end] (millis). */
+private data class RingSegment(val start: Long, val end: Long, val color: Color)
+
+/** Translucent tint applied to label colours so the ring stays soft. */
+private const val SEGMENT_ALPHA = 0.35f
+
+/**
+ * Splits the viewed day (from midnight to now, or to end-of-day for past days)
+ * into arcs, one per active label, so the ring is "covered" by the colour of
+ * whatever was recorded most recently. Periods with no active label fall back
+ * to the default translucent blue, and the last record's colour carries across
+ * midnight into the next day (e.g. 23:45 Sleep stays grey until the 07:00
+ * Phone record turns the remainder red).
+ */
+private fun ringSegments(state: AppState, dayStart: Long): List<RingSegment> {
+    val dayEnd = dayStart + 24 * 60 * 60 * 1000L // exclusive end of day
+    if (dayStart > state.nowMillis) return emptyList() // future day: nothing to cover yet
+    val viewingToday = Dates.isSameDay(state.viewDateMillis, state.nowMillis)
+    val end = if (viewingToday) state.nowMillis.coerceAtMost(dayEnd) else dayEnd
+
+    val defaultColor = Color(0x382563EB)
+    val prior = state.records.filter { it.timestamp < dayStart }.maxByOrNull { it.timestamp }
+    val dayRecs = state.todayLogs()
+
+    val times = mutableListOf<Long>()
+    val colors = mutableListOf<Color>()
+    if (prior != null) {
+        times.add(dayStart)
+        colors.add(Ui.parse(prior.mainColor).copy(alpha = SEGMENT_ALPHA))
+    }
+    dayRecs.forEach {
+        times.add(it.timestamp)
+        colors.add(Ui.parse(it.mainColor).copy(alpha = SEGMENT_ALPHA))
+    }
+
+    if (times.isEmpty()) return listOf(RingSegment(dayStart, end, defaultColor))
+
+    val segs = mutableListOf<RingSegment>()
+    if (times.first() > dayStart) segs.add(RingSegment(dayStart, times.first(), defaultColor))
+    for (i in times.indices) {
+        val start = times[i]
+        val segEnd = if (i + 1 < times.size) times[i + 1] else end
+        if (segEnd > start) segs.add(RingSegment(start, segEnd, colors[i]))
+    }
+    return segs
 }
 
 @Composable

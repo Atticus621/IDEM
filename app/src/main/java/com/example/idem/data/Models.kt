@@ -26,7 +26,12 @@ data class CalendarEvent(
     val end: Long
 )
 
-data class DailyTask(val id: String, val name: String, val done: Boolean)
+data class DailyTask(
+    val id: String,
+    val name: String,
+    /** Dates ("yyyy-MM-dd") this task was completed on, kept as history. */
+    val completedDates: Set<String> = emptySet()
+)
 
 data class PositiveTask(
     val id: String,
@@ -45,7 +50,7 @@ data class NegativeBehavior(
 /** App + persisted-data version metadata. */
 object AppInfo {
     /** Human-facing app version, kept in sync with build.gradle.kts. */
-    const val VERSION = "2.2.0"
+    const val VERSION = "0.1.0"
 
     /**
      * Current persisted/backup data schema.
@@ -59,8 +64,10 @@ object AppInfo {
      *  3 - sub-labels gain a `parent` field pointing at their main label.
      *      Missing parents load as "" and appear as "Unassigned" so old
      *      data can be linked from the UI without loss.
+     *  4 - daily tasks store `completedDates` (per-day history) instead of a
+     *      single `done` flag that resets every day.
      */
-    const val SCHEMA_VERSION = 3
+    const val SCHEMA_VERSION = 4
 }
 
 object Defaults {

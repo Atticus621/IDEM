@@ -4,6 +4,9 @@
 where the day went, plan the week, and build better habits — with a clean
 white-and-blue, rounded interface.
 
+> **Status:** pre-release (`v0.1.0`). The major version stays at `0` while the
+> app is in testing.
+
 ## Features
 
 - **Time Ring** — a 24-hour ring that shows the current time and every record
@@ -12,12 +15,15 @@ white-and-blue, rounded interface.
   to jump to any week, tap a cell to add an event, or tap an event to delete it.
 - **Grouped labels** — each sub-label belongs to a main label (e.g. Study →
   Class / Practice), and sub-labels can only be chosen after a main is picked.
-- **Habits** — daily tasks (auto-reset), one-time positive goals, and negative
-  habits with counters.
-- **Edit timestamps** — tap the pencil beside a record to change its date,
-  hour and minute.
+- **Habits** — daily tasks with per-day completion history, one-time positive
+  goals, and negative habits with counters.
+- **Edit records** — tap the pencil beside a record to change its main label,
+  sub-label, colour, date and time; the ring updates immediately.
 - **Versioned backups** — export/import JSON with schema migration support.
-- **Offline & private** — everything is stored locally, no account, no network.
+- **Self-update** — Settings → Check for updates downloads and installs a newer
+  APK from the GitHub releases.
+- **Local-first** — everything is stored on-device, no account; the only
+  network call is checking for updates.
 
 ## Tech stack
 
