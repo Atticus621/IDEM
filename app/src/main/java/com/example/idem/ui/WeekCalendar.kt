@@ -130,32 +130,55 @@ fun WeekCalendarPanel(state: AppState) {
                     }
                 }
 
-                for (h in FIRST_HOUR..LAST_HOUR) {
-                    Row(Modifier.height(hourH)) {
-                        Box(
-                            Modifier.width(timeColW).height(hourH).background(Ui.Panel2),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                "${Dates.pad2(h)}:00",
-                                fontSize = 8.sp,
-                                color = Ui.TextMid,
-                                fontWeight = FontWeight.Medium
-                            )
+                Box(Modifier.fillMaxWidth().height(hourH * HOUR_COUNT)) {
+                    // Base grid (time labels + clickable empty cells)
+                    Column {
+                        for (h in FIRST_HOUR..LAST_HOUR) {
+                            Row(Modifier.height(hourH)) {
+                                Box(
+                                    Modifier.width(timeColW).height(hourH).background(Ui.Panel2),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        "${Dates.pad2(h)}:00",
+                                        fontSize = 8.sp,
+                                        color = Ui.TextMid,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                                for (i in 0..6) {
+                                    val day = Dates.addDays(monday, i)
+                                    val cellStart = day + h * 3600000L
+                                    GridCell(
+                                        width = dayW,
+                                        height = hourH,
+                                        onClick = { state.openCalendarEventModal(cellStart) }
+                                    )
+                                }
+                            }
                         }
+                    }
+
+                    // Event overlay: one continuous block per event, right of
+                    // the time column, so long names can center & wrap freely.
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(hourH * HOUR_COUNT)
+                            .padding(start = timeColW)
+                    ) {
                         for (i in 0..6) {
                             val day = Dates.addDays(monday, i)
-                            val cellStart = day + h * 3600000L
-                            val cellEnd = cellStart + 3600000L
-                            val cellEvents = state.calendarEvents.filter {
-                                it.start < cellEnd && it.end > cellStart
+                            val gridTop = day + FIRST_HOUR * 3600000L
+                            val gridBottom = day + (LAST_HOUR + 1) * 3600000L
+                            val dayEvents = state.calendarEvents.filter {
+                                it.start < gridBottom && it.end > gridTop
                             }
-                            CalendarCell(
+                            DayEventsColumn(
                                 width = dayW,
-                                height = hourH,
-                                cellStart = cellStart,
-                                events = cellEvents,
-                                onAdd = { state.openCalendarEventModal(cellStart) },
+                                height = hourH * HOUR_COUNT,
+                                dayStart = day,
+                                events = dayEvents,
                                 onEdit = { ev -> state.openEditCalendarEvent(ev.id) },
                                 onSelect = { evs -> state.openEventPicker(evs) }
                             )
@@ -175,24 +198,13 @@ fun WeekCalendarPanel(state: AppState) {
 }
 
 @Composable
-private fun CalendarCell(
-    width: Dp,
-    height: Dp,
-    cellStart: Long,
-    events: List<CalendarEvent>,
-    onAdd: () -> Unit,
-    onEdit: (CalendarEvent) -> Unit,
-    onSelect: (List<CalendarEvent>) -> Unit
-) {
-    val cellEnd = cellStart + 3600000L
+private fun GridCell(width: Dp, height: Dp, onClick: () -> Unit) {
     Box(
         Modifier
             .width(width)
             .height(height)
             .background(Color.White)
             .drawBehind {
-                // Draw the grid line behind the event chips so a multi-cell
-                // event renders as one seamless block.
                 val stroke = 0.5.dp.toPx()
                 drawRect(
                     color = Color(0xFFEEF2F7),
@@ -201,54 +213,58 @@ private fun CalendarCell(
                     style = Stroke(width = stroke)
                 )
             }
-            .clickable { onAdd() }
-    ) {
-        if (events.isNotEmpty()) {
-            Box(Modifier.fillMaxSize().padding(horizontal = 1.dp)) {
-                // Drawn in list order: later-imported events render on top.
-                events.forEach { ev ->
-                    val overlapStart = maxOf(ev.start, cellStart)
-                    val overlapEnd = minOf(ev.end, cellEnd)
-                    val topFrac = (overlapStart - cellStart).toFloat() / 3600000f
-                    val durFrac = (overlapEnd - overlapStart).toFloat() / 3600000f
-                    val topOff = height * topFrac
-                    val chipH = (height * durFrac).coerceAtLeast(8.dp)
-                    // Round only the outer corners so a multi-cell event reads
-                    // as one continuous block with no seam at hour boundaries.
-                    val roundTop = ev.start >= cellStart
-                    val roundBottom = ev.end <= cellEnd
-                    val r = 6.dp
-                    val shape = RoundedCornerShape(
-                        topStart = if (roundTop) r else 0.dp,
-                        topEnd = if (roundTop) r else 0.dp,
-                        bottomEnd = if (roundBottom) r else 0.dp,
-                        bottomStart = if (roundBottom) r else 0.dp
-                    )
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .offset(y = topOff)
-                            .height(chipH)
-                            .clip(shape)
-                            .background(Ui.parse(ev.mainColor))
-                            .clickable {
-                                if (events.size > 1) onSelect(events) else onEdit(ev)
-                            }
-                            .padding(horizontal = 3.dp, vertical = 1.dp)
-                    ) {
-                        // Show the name once, in the event's top cell.
-                        if (roundTop) {
-                            Text(
-                                ev.subName.ifEmpty { ev.mainName },
-                                color = Color.White,
-                                fontSize = 8.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+            .clickable { onClick() }
+    )
+}
+
+@Composable
+private fun DayEventsColumn(
+    width: Dp,
+    height: Dp,
+    dayStart: Long,
+    events: List<CalendarEvent>,
+    onEdit: (CalendarEvent) -> Unit,
+    onSelect: (List<CalendarEvent>) -> Unit
+) {
+    val gridTop = dayStart + FIRST_HOUR * 3600000L
+    val gridBottom = dayStart + (LAST_HOUR + 1) * 3600000L
+    val gridMillis = HOUR_COUNT * 3600000L
+
+    Box(Modifier.width(width).height(height)) {
+        events.forEach { ev ->
+            val top = maxOf(ev.start, gridTop)
+            val bottom = minOf(ev.end, gridBottom)
+            if (bottom <= top) return@forEach
+            val y = height * ((top - gridTop).toFloat() / gridMillis.toFloat())
+            val h = height * ((bottom - top).toFloat() / gridMillis.toFloat())
+
+            val overlapping = events.filter { other ->
+                other.id != ev.id && other.start < ev.end && other.end > ev.start
+            }
+
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .offset(y = y)
+                    .height(h)
+                    .padding(horizontal = 1.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Ui.parse(ev.mainColor))
+                    .clickable {
+                        if (overlapping.isNotEmpty()) onSelect(listOf(ev) + overlapping) else onEdit(ev)
                     }
-                }
-                if (events.size > 1) {
+                    .padding(horizontal = 3.dp, vertical = 2.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    ev.subName.ifEmpty { ev.mainName },
+                    color = Color.White,
+                    fontSize = 9.sp,
+                    textAlign = TextAlign.Center,
+                    maxLines = 10,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (overlapping.isNotEmpty()) {
                     Box(
                         Modifier
                             .align(Alignment.BottomEnd)
@@ -257,7 +273,7 @@ private fun CalendarCell(
                             .padding(horizontal = 5.dp, vertical = 1.dp)
                     ) {
                         Text(
-                            "${events.size}",
+                            "${overlapping.size + 1}",
                             color = Color.White,
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold

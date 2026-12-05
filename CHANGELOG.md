@@ -4,6 +4,12 @@ All notable changes to **24h Time Blocks** are documented here.
 The app follows [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 The persisted/backup data format has its own integer `SCHEMA_VERSION`.
 
+## [0.3.6] — 2026-12-05
+
+### Changed
+- Week events render as a single continuous block; the name is centered and
+  wraps across the whole block, so long names fit.
+
 ## [0.3.5] — 2026-12-05
 
 ### Fixed
