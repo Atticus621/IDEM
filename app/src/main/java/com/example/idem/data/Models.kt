@@ -50,7 +50,7 @@ data class NegativeBehavior(
 /** App + persisted-data version metadata. */
 object AppInfo {
     /** Human-facing app version, kept in sync with build.gradle.kts. */
-    const val VERSION = "0.3.1"
+    const val VERSION = "0.3.2"
 
     /**
      * Current persisted/backup data schema.

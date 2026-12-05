@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -141,12 +142,14 @@ fun WeekCalendarPanel(state: AppState) {
                         for (i in 0..6) {
                             val day = Dates.addDays(monday, i)
                             val cellStart = day + h * 3600000L
+                            val cellEnd = cellStart + 3600000L
                             val cellEvents = state.calendarEvents.filter {
-                                it.start >= cellStart && it.start < cellStart + 3600000L
+                                it.start < cellEnd && it.end > cellStart
                             }
                             CalendarCell(
                                 width = dayW,
                                 height = hourH,
+                                cellStart = cellStart,
                                 events = cellEvents,
                                 onAdd = { state.openCalendarEventModal(cellStart) },
                                 onEdit = { ev -> state.openEditCalendarEvent(ev.id) },
@@ -171,11 +174,13 @@ fun WeekCalendarPanel(state: AppState) {
 private fun CalendarCell(
     width: Dp,
     height: Dp,
+    cellStart: Long,
     events: List<CalendarEvent>,
     onAdd: () -> Unit,
     onEdit: (CalendarEvent) -> Unit,
     onSelect: (List<CalendarEvent>) -> Unit
 ) {
+    val cellEnd = cellStart + 3600000L
     Box(
         Modifier
             .width(width)
@@ -187,16 +192,18 @@ private fun CalendarCell(
         if (events.isNotEmpty()) {
             Box(Modifier.fillMaxSize().padding(1.dp)) {
                 // Drawn in list order: later-imported events render on top.
+                val innerH = (height - 2.dp).coerceAtLeast(0.dp)
                 events.forEach { ev ->
-                    val mins = (ev.end - ev.start) / 60000L
-                    val natural = (mins / 60f * height.value - 2f).dp
-                    // Keep the chip inside its cell so long events never
-                    // overflow the next hour row.
-                    val maxH = (height - 2.dp).coerceAtLeast(12.dp)
-                    val chipH = natural.coerceIn(12.dp, maxH)
+                    val overlapStart = maxOf(ev.start, cellStart)
+                    val overlapEnd = minOf(ev.end, cellEnd)
+                    val topFrac = (overlapStart - cellStart).toFloat() / 3600000f
+                    val durFrac = (overlapEnd - overlapStart).toFloat() / 3600000f
+                    val topOff = innerH * topFrac
+                    val chipH = (innerH * durFrac).coerceAtLeast(8.dp)
                     Box(
                         Modifier
                             .fillMaxWidth()
+                            .offset(y = topOff)
                             .height(chipH)
                             .clip(RoundedCornerShape(6.dp))
                             .background(Ui.parse(ev.mainColor))

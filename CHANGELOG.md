@@ -4,6 +4,12 @@ All notable changes to **24h Time Blocks** are documented here.
 The app follows [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 The persisted/backup data format has its own integer `SCHEMA_VERSION`.
 
+## [0.3.2] — 2026-12-05
+
+### Fixed
+- Week events now span every hour cell they cover (e.g. 07:00–13:00 fills
+  cells 07:00–12:00) instead of only the starting cell.
+
 ## [0.3.1] — 2026-12-05
 
 ### Changed
