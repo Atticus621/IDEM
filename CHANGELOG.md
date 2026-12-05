@@ -4,6 +4,32 @@ All notable changes to **24h Time Blocks** are documented here.
 The app follows [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 The persisted/backup data format has its own integer `SCHEMA_VERSION`.
 
+## [Unreleased]
+
+### Changed
+- Re-architected into layers: Compose screens → per-screen ViewModels →
+  repositories → codecs/`KeyValueStore` → SharedPreferences.
+- Record, Week and habits screens now share repository `StateFlow`s instead of
+  one 750-line `AppState` god object.
+- Pure domain rules extracted to `domain/` (ring segments, week layout, time
+  validation, record queries, version comparison) with 64 JVM regression tests.
+- UI state survives configuration changes via ViewModels; cross-screen
+  notices/confirmations go through one `FeedbackState`.
+
+### Fixed
+- Daily-task completion dates are normalized to padded `yyyy-MM-dd`, so
+  single-digit days no longer fail their `done` check (legacy unpadded keys are
+  migrated on read).
+- An intentionally emptied label list no longer reappears after a restart.
+- ICS import now unescapes `,` `;` `\` and `\n`, so exported titles round-trip.
+- Editing/deleting a Week event always cancels its old reminder before the new
+  schedule is applied.
+- A malformed or too-new backup is validated fully before any data is replaced.
+
+### Data
+- No schema change (`SCHEMA_VERSION` stays 4); all existing data and backups
+  keep loading through the tolerant codecs.
+
 ## [0.4.0] — 2026-12-05
 
 ### Added

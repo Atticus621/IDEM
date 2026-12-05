@@ -37,14 +37,23 @@ white-and-blue, rounded interface.
 
 - Kotlin + Jetpack Compose (Material 3)
 - Gradle (Kotlin DSL) + Version Catalog
-- Local persistence via a small `Store` over `SharedPreferences`
+- Per-screen `ViewModel`s over a repository layer; `StateFlow` is the single
+  source of truth
+- Pure Kotlin domain logic (`domain/`) with JVM unit tests
+- Local persistence through a `KeyValueStore` boundary over `SharedPreferences`
 
-## Build
+The package layout, data-flow rules and "how to add a feature" checklist live in
+[ARCHITECTURE.md](ARCHITECTURE.md). Short version: Compose → ViewModel →
+Repository → Codec/Store; no business logic or storage access in UI.
+
+## Build & test
 
 Open the project in Android Studio, or from the command line:
 
 ```bash
-./gradlew assembleDebug
+./gradlew assembleDebug        # debug APK
+./gradlew testDebugUnitTest    # JVM regression tests
+./gradlew lintDebug
 ```
 
 ## Versioning & data compatibility

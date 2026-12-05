@@ -1,0 +1,142 @@
+package com.example.idem.data.local
+
+import com.example.idem.core.Dates
+import com.example.idem.data.model.CalendarEvent
+import com.example.idem.data.model.Label
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class JsonCodecTest {
+
+    @Test
+    fun labelCodec_distinguishesMissingFromEmpty() {
+        assertNull(LabelCodec.parse(null))
+        assertEquals(emptyList<Label>(), LabelCodec.parse("[]"))
+        assertNull(LabelCodec.parse("not json"))
+    }
+
+    @Test
+    fun labelCodec_roundTripsParent() {
+        val labels = listOf(Label("Study", "#3b82f6"), Label("Class", "#93c5fd", "Study"))
+        assertEquals(labels, LabelCodec.parse(LabelCodec.encode(labels)))
+    }
+
+    @Test
+    fun dailyTasks_normalizeLegacyUnpaddedDates() {
+        val raw = JSONArray()
+            .put(
+                JSONObject()
+                    .put("id", "1")
+                    .put("name", "Read")
+                    .put("completedDates", JSONArray().put("2026-12-5").put("2026-1-2")),
+            )
+            .toString()
+        val tasks = HabitCodec.parseDaily(raw)!!
+        assertEquals(setOf("2026-12-05", "2026-01-02"), tasks.single().completedDates)
+    }
+
+    @Test
+    fun dailyTasks_legacyDoneFlagMapsToFallbackDate() {
+        val raw = JSONArray().put(JSONObject().put("id", "1").put("name", "Read").put("done", true))
+        val tasks = HabitCodec.dailyFromJson(raw, legacyDoneDate = "2026-12-5")
+        assertEquals(setOf("2026-12-05"), tasks.single().completedDates)
+    }
+
+    @Test
+    fun eventCodec_mapsHistoricalKeysToClearModelNames() {
+        val raw = JSONArray().put(
+            JSONObject()
+                .put("id", "e1")
+                .put("mainName", "课程")
+                .put("mainColor", "#3b82f6")
+                .put("subName", "数学")
+                .put("start", 1000L)
+                .put("end", 2000L)
+                .put("location", "A101")
+                .put("remind", true),
+        )
+        val event = EventCodec.fromJson(raw).single()
+        assertEquals("课程", event.categoryName)
+        assertEquals("#3b82f6", event.categoryColor)
+        assertEquals("数学", event.title)
+        assertEquals("A101", event.location)
+        assertTrue(event.remind)
+    }
+
+    @Test
+    fun eventCodec_roundTripsUsingLegacyKeys() {
+        val event = CalendarEvent(
+            id = "e1",
+            categoryName = "竞赛",
+            categoryColor = "#f97316",
+            title = "机器人",
+            start = 1_000,
+            end = 2_000,
+            location = "B2",
+            remind = true,
+        )
+        val json = EventCodec.toJson(listOf(event)).getJSONObject(0)
+        assertEquals("竞赛", json.getString("mainName"))
+        assertEquals("机器人", json.getString("subName"))
+        assertEquals(event, EventCodec.fromJson(JSONArray().put(json)).single())
+    }
+
+    @Test
+    fun backupCodec_roundTripsAllSections() {
+        val text = BackupCodec.encode(
+            mainLabels = listOf(Label("Study", "#3b82f6")),
+            subLabels = listOf(Label("Class", "#93c5fd", "Study")),
+            weekLabels = listOf(Label("课程", "#3b82f6")),
+            records = emptyList(),
+            events = listOf(
+                CalendarEvent("e", "课程", "#3b82f6", "Math", 1_000, 2_000),
+            ),
+            dailyTasks = emptyList(),
+            positiveTasks = emptyList(),
+            negativeBehaviors = emptyList(),
+        )
+        val snapshot = BackupCodec.decode(text)
+        assertEquals(listOf(Label("Study", "#3b82f6")), snapshot.mainLabels)
+        assertEquals("Math", snapshot.events.single().title)
+    }
+
+    @Test
+    fun backupCodec_rejectsNewerSchema() {
+        val e = assertThrows(BackupTooNewException::class.java) {
+            BackupCodec.decode("""{"schemaVersion": 999}""")
+        }
+        assertEquals(999, e.schema)
+    }
+
+    @Test
+    fun backupCodec_missingLabelsAreNullButPresentEmptyLabelsAreEmpty() {
+        val old = BackupCodec.decode("""{"schemaVersion":1,"records":[]}""")
+        assertNull(old.mainLabels)
+        assertNull(old.weekLabels)
+
+        val empty = BackupCodec.decode(
+            """{"schemaVersion":4,"mainLabels":[],"subLabels":[],"weekMainLabels":[]}""",
+        )
+        assertEquals(emptyList<Label>(), empty.mainLabels)
+        assertEquals(emptyList<Label>(), empty.weekLabels)
+    }
+
+    @Test
+    fun backupCodec_invalidJsonIsReported() {
+        assertThrows(BackupFormatException::class.java) {
+            BackupCodec.decode("not json")
+        }
+    }
+
+    @Test
+    fun backupCodec_legacyTimestampFallbacksRemainValid() {
+        val text = """{"schemaVersion":2,"records":[{"timestamp":${Dates.fromDate(2026, 11, 5)}}]}"""
+        val snapshot = BackupCodec.decode(text)
+        assertTrue(snapshot.records.single().id.startsWith("legacy-"))
+    }
+}

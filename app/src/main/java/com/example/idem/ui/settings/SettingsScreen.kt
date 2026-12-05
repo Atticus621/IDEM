@@ -1,0 +1,274 @@
+package com.example.idem.ui.settings
+
+import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import com.example.idem.data.model.AppInfo
+import com.example.idem.ui.Ui
+import com.example.idem.ui.components.AppButton
+import com.example.idem.ui.components.AppTextField
+import com.example.idem.ui.components.Modal
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+@Composable
+fun SettingsScreen(vm: SettingsViewModel) {
+    var showExport by remember { mutableStateOf(false) }
+    var showImport by remember { mutableStateOf(false) }
+    val busy = vm.busy
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Text("⚙ Settings", color = Ui.TextHi, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Version ${AppInfo.VERSION} · data schema ${AppInfo.SCHEMA_VERSION}",
+            color = Ui.TextLow,
+            fontSize = 12.sp,
+        )
+        Spacer(Modifier.height(18.dp))
+
+        AppButton(
+            "🔄 Check for updates",
+            onClick = { vm.checkForUpdates() },
+            container = Ui.PrimarySoft,
+            modifier = Modifier.fillMaxWidth(),
+            enabled = busy == null,
+        )
+        if (busy != null) {
+            Text(
+                busy,
+                color = Ui.TextMid,
+                fontSize = 12.sp,
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                textAlign = TextAlign.Center,
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
+        AppButton(
+            "🧹 Clear all data",
+            onClick = { vm.clearAllData() },
+            container = Ui.Btn,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(12.dp))
+        AppButton(
+            "📤 Export backup",
+            onClick = { showExport = true },
+            container = Ui.Btn,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(12.dp))
+        AppButton(
+            "📥 Import backup",
+            onClick = { showImport = true },
+            container = Ui.Btn,
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        Spacer(Modifier.height(18.dp))
+        Text("Schedule", color = Ui.TextHi, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(8.dp))
+        ScheduleSection(vm)
+
+        Spacer(Modifier.height(20.dp))
+    }
+
+    if (showExport) ExportDialog(vm) { showExport = false }
+    if (showImport) ImportDialog(vm) { showImport = false }
+}
+
+@Composable
+private fun ScheduleSection(vm: SettingsViewModel) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) vm.importSystemCalendar() else vm.notify("Calendar permission was denied.")
+    }
+
+    val fileLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val text = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    }.getOrNull()
+                }
+                if (text.isNullOrBlank()) {
+                    vm.notify("Could not read the file.")
+                } else {
+                    vm.importScheduleText(text)
+                }
+            }
+        }
+    }
+
+    fun share(text: String, mime: String) {
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = mime
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        context.startActivity(Intent.createChooser(intent, "Export schedule"))
+    }
+
+    fun importSystem() {
+        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) ==
+            PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            vm.importSystemCalendar()
+        } else {
+            permissionLauncher.launch(Manifest.permission.READ_CALENDAR)
+        }
+    }
+
+    AppButton(
+        "🔄 一键导入系统日程",
+        onClick = { importSystem() },
+        container = Ui.PrimarySoft,
+        modifier = Modifier.fillMaxWidth(),
+        textSize = 13,
+    )
+    Spacer(Modifier.height(10.dp))
+    AppButton(
+        "📥 导入日程文件 (.ics / .json)",
+        onClick = { fileLauncher.launch(arrayOf("*/*")) },
+        container = Ui.Btn,
+        modifier = Modifier.fillMaxWidth(),
+        textSize = 13,
+    )
+    Spacer(Modifier.height(10.dp))
+    AppButton(
+        "📤 导出日程 (.ics)",
+        onClick = { share(vm.exportScheduleIcs(), "text/calendar") },
+        container = Ui.Btn,
+        modifier = Modifier.fillMaxWidth(),
+        textSize = 13,
+    )
+    Spacer(Modifier.height(10.dp))
+    AppButton(
+        "📤 导出日程 (.json)",
+        onClick = { share(vm.exportScheduleJson(), "application/json") },
+        container = Ui.Btn,
+        modifier = Modifier.fillMaxWidth(),
+        textSize = 13,
+    )
+    Spacer(Modifier.height(10.dp))
+    AppButton(
+        "🧹 清空日程",
+        onClick = { vm.clearSchedule() },
+        container = Ui.Btn,
+        modifier = Modifier.fillMaxWidth(),
+        textSize = 13,
+    )
+}
+
+@Composable
+private fun ExportDialog(vm: SettingsViewModel, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val json = remember { vm.exportBackup() }
+
+    Modal(onDismiss = onClose) {
+        Text("📤 Export Backup", color = Ui.TextHi, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(10.dp))
+        Text("Your versioned backup JSON is ready. Copy it or share it.", color = Ui.TextLow, fontSize = 12.sp)
+        Spacer(Modifier.height(10.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(max = 220.dp)
+                .verticalScroll(rememberScrollState())
+                .clip(RoundedCornerShape(14.dp))
+                .background(Ui.Panel2)
+                .padding(12.dp),
+        ) {
+            Text(json, color = Ui.TextMid, fontSize = 11.sp)
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            AppButton("Copy", onClick = {
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("backup", json))
+                vm.notify("Copied to clipboard.")
+            }, container = Ui.Primary, modifier = Modifier.weight(1f))
+            AppButton("Share", onClick = {
+                val intent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, json)
+                }
+                context.startActivity(Intent.createChooser(intent, "Export backup"))
+            }, container = Ui.Btn, modifier = Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(8.dp))
+        AppButton("Close", onClick = onClose, container = Ui.Btn, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+private fun ImportDialog(vm: SettingsViewModel, onClose: () -> Unit) {
+    var text by remember { mutableStateOf("") }
+
+    Modal(onDismiss = onClose) {
+        Text("📥 Import Backup", color = Ui.TextHi, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "Paste a previously exported JSON backup. Importing replaces all current data.",
+            color = Ui.TextLow,
+            fontSize = 12.sp,
+        )
+        Spacer(Modifier.height(10.dp))
+        AppTextField(
+            text,
+            { text = it },
+            Modifier.fillMaxWidth().height(160.dp),
+            placeholder = "Paste JSON here…",
+            singleLine = false,
+        )
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            AppButton("Import", onClick = {
+                vm.confirmImportBackup(text) { onClose() }
+            }, container = Ui.Primary, modifier = Modifier.weight(1f), bold = true)
+            AppButton("Cancel", onClick = onClose, container = Ui.Btn, modifier = Modifier.weight(1f))
+        }
+    }
+}

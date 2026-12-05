@@ -2,26 +2,25 @@ package com.example.idem.util
 
 import android.content.Context
 import android.provider.CalendarContract
-import com.example.idem.data.CalendarEvent
+import com.example.idem.data.model.CalendarEvent
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
 
 /**
- * Schedule (Week calendar) import/export helpers: ICS round-trip and reading
- * the Android system calendar. The app's own JSON format reuses
- * [com.example.idem.data.Store.eventsToJson] / `parseEvents`.
+ * ICS round-trip and reading the Android system calendar. The app's own JSON
+ * format is handled by [com.example.idem.data.local.EventCodec].
  */
 object Schedule {
 
-    /** A schedule event before it is mapped onto the app's own labels. */
+    /** A schedule event before it is mapped onto the app's week categories. */
     data class Imported(
         val name: String,
         val category: String,
         val color: String,
         val start: Long,
         val end: Long,
-        val location: String = ""
+        val location: String = "",
     )
 
     // ---------- ICS export ----------
@@ -32,13 +31,13 @@ object Schedule {
         sb.append("VERSION:2.0\r\n")
         sb.append("PRODID:-//IDEM//IDEM Calendar//EN\r\n")
         events.forEach { ev ->
-            val title = ev.subName.ifEmpty { ev.mainName }
+            val title = ev.title.ifEmpty { ev.categoryName }
             sb.append("BEGIN:VEVENT\r\n")
             sb.append("UID:${ev.id}@idem\r\n")
             sb.append("DTSTART:${utc(ev.start)}\r\n")
             sb.append("DTEND:${utc(ev.end)}\r\n")
             sb.append("SUMMARY:${icsEscape(title)}\r\n")
-            if (ev.mainName.isNotEmpty()) sb.append("CATEGORIES:${icsEscape(ev.mainName)}\r\n")
+            if (ev.categoryName.isNotEmpty()) sb.append("CATEGORIES:${icsEscape(ev.categoryName)}\r\n")
             if (ev.location.isNotEmpty()) sb.append("LOCATION:${icsEscape(ev.location)}\r\n")
             sb.append("END:VEVENT\r\n")
         }
@@ -52,12 +51,34 @@ object Schedule {
             Locale.US,
             "%04d%02d%02dT%02d%02d%02dZ",
             c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH),
-            c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), c.get(Calendar.SECOND)
+            c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), c.get(Calendar.SECOND),
         )
     }
 
     private fun icsEscape(s: String): String =
         s.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
+
+    /** Reverses [icsEscape]; exported titles must round-trip losslessly. */
+    private fun icsUnescape(s: String): String {
+        if (!s.contains('\\')) return s
+        val out = StringBuilder(s.length)
+        var i = 0
+        while (i < s.length) {
+            val c = s[i]
+            if (c == '\\' && i + 1 < s.length) {
+                when (s[i + 1]) {
+                    'n', 'N' -> out.append('\n')
+                    ',', ';', '\\' -> out.append(s[i + 1])
+                    else -> out.append(s[i + 1])
+                }
+                i += 2
+            } else {
+                out.append(c)
+                i++
+            }
+        }
+        return out.toString()
+    }
 
     // ---------- ICS import ----------
 
@@ -78,9 +99,8 @@ object Schedule {
         for (raw in lines) {
             val idx = raw.indexOf(':')
             if (idx < 0) continue
-            var key = raw.substring(0, idx).uppercase(Locale.US)
+            val key = raw.substring(0, idx).uppercase(Locale.US).substringBefore(';')
             val value = raw.substring(idx + 1)
-            key = key.substringBefore(';')
             when {
                 key == "BEGIN" && value.trim().uppercase(Locale.US) == "VEVENT" -> {
                     inEvent = true
@@ -96,9 +116,9 @@ object Schedule {
                 }
                 inEvent && key == "DTSTART" -> start = parseIcsDate(value)
                 inEvent && key == "DTEND" -> end = parseIcsDate(value)
-                inEvent && key == "SUMMARY" -> summary = value.trim()
-                inEvent && key == "CATEGORIES" -> categories = value.trim()
-                inEvent && key == "LOCATION" -> location = value.trim()
+                inEvent && key == "SUMMARY" -> summary = icsUnescape(value.trim())
+                inEvent && key == "CATEGORIES" -> categories = icsUnescape(value.trim())
+                inEvent && key == "LOCATION" -> location = icsUnescape(value.trim())
             }
         }
         return result
@@ -124,7 +144,7 @@ object Schedule {
                 cal.clear()
                 cal.set(
                     base.substring(0, 4).toInt(), base.substring(4, 6).toInt() - 1, base.substring(6, 8).toInt(),
-                    base.substring(9, 11).toInt(), base.substring(11, 13).toInt(), base.substring(13, 15).toInt()
+                    base.substring(9, 11).toInt(), base.substring(11, 13).toInt(), base.substring(13, 15).toInt(),
                 )
                 cal.timeInMillis
             }
@@ -145,7 +165,7 @@ object Schedule {
             CalendarContract.Instances.TITLE,
             CalendarContract.Instances.BEGIN,
             CalendarContract.Instances.END,
-            CalendarContract.Instances.EVENT_LOCATION
+            CalendarContract.Instances.EVENT_LOCATION,
         )
         val uri = CalendarContract.Instances.CONTENT_URI.buildUpon()
             .appendPath(fromMillis.toString())

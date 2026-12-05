@@ -1,4 +1,4 @@
-package com.example.idem.ui
+package com.example.idem.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.example.idem.ui.Ui
 
 @Composable
 fun AppButton(
@@ -38,7 +39,7 @@ fun AppButton(
     contentColor: Color = Color.Unspecified,
     enabled: Boolean = true,
     textSize: Int = 14,
-    bold: Boolean = false
+    bold: Boolean = false,
 ) {
     // Pick a readable label colour automatically: dark text on light fills,
     // white text on saturated fills (blue / green / red).
@@ -54,13 +55,13 @@ fun AppButton(
             .background(container)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(vertical = 12.dp, horizontal = 14.dp),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             text,
             color = label,
             fontSize = textSize.sp,
-            fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal
+            fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal,
         )
     }
 }
@@ -72,13 +73,13 @@ fun AppTextField(
     modifier: Modifier = Modifier,
     placeholder: String = "",
     keyboardType: KeyboardType = KeyboardType.Text,
-    singleLine: Boolean = true
+    singleLine: Boolean = true,
 ) {
     Box(
         modifier
             .clip(RoundedCornerShape(14.dp))
             .background(Ui.Panel2)
-            .padding(horizontal = 14.dp, vertical = 13.dp)
+            .padding(horizontal = 14.dp, vertical = 13.dp),
     ) {
         if (value.isEmpty()) {
             Text(placeholder, color = Ui.TextLow, fontSize = 14.sp)
@@ -90,7 +91,7 @@ fun AppTextField(
             singleLine = singleLine,
             textStyle = TextStyle(color = Ui.TextHi, fontSize = 14.sp),
             cursorBrush = SolidColor(Ui.Primary),
-            keyboardOptions = KeyboardOptions(keyboardType = keyboardType)
+            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         )
     }
 }
@@ -101,14 +102,14 @@ fun AppCard(
     modifier: Modifier = Modifier,
     padding: Dp = 16.dp,
     shape: RoundedCornerShape = RoundedCornerShape(22.dp),
-    content: @Composable ColumnScope.() -> Unit
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(
         modifier = modifier,
         shape = shape,
         color = Ui.Card,
         border = BorderStroke(1.dp, Ui.Border),
-        shadowElevation = 1.dp
+        shadowElevation = 1.dp,
     ) {
         Column(Modifier.padding(padding), content = content)
     }
@@ -122,7 +123,7 @@ fun Modal(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
             color = Ui.Panel,
             border = BorderStroke(1.dp, Ui.Border),
             shadowElevation = 8.dp,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         ) {
             Column(Modifier.padding(22.dp), content = content)
         }

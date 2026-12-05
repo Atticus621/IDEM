@@ -1,0 +1,64 @@
+package com.example.idem.data.model
+
+/**
+ * A label. [parent] is empty for main labels and holds the owning main
+ * label's name for sub-labels.
+ */
+data class Label(val name: String, val color: String, val parent: String = "")
+
+/** Which independent label set an operation targets. */
+enum class LabelKind {
+    Main,
+    Sub,
+    WeekCategory,
+}
+
+data class TimeRecord(
+    val id: String,
+    val mainName: String,
+    val mainColor: String,
+    val subName: String,
+    val subColor: String,
+    val timestamp: Long,
+    val displayTime: String,
+)
+
+/**
+ * A Week-calendar event.
+ *
+ * [categoryName]/[categoryColor] come from the week category ("考试", "课程"…)
+ * and only provide colour + grouping; [title] is what the user sees.
+ * The persisted JSON still uses the historical `mainName`, `mainColor` and
+ * `subName` keys, so changing these property names does not break data.
+ */
+data class CalendarEvent(
+    val id: String,
+    val categoryName: String,
+    val categoryColor: String,
+    val title: String,
+    val start: Long,
+    val end: Long,
+    val location: String = "",
+    val remind: Boolean = false,
+)
+
+data class DailyTask(
+    val id: String,
+    val name: String,
+    /** Dates ("yyyy-MM-dd") this task was completed on, kept as history. */
+    val completedDates: Set<String> = emptySet(),
+)
+
+data class PositiveTask(
+    val id: String,
+    val name: String,
+    val done: Boolean,
+    val createTime: Long,
+    val finishTime: Long?,
+)
+
+data class NegativeBehavior(
+    val id: String,
+    val name: String,
+    val records: List<Long>,
+)

@@ -1,4 +1,4 @@
-package com.example.idem.ui
+package com.example.idem.ui.habits
 
 import android.app.DatePickerDialog
 import androidx.compose.foundation.background
@@ -22,9 +22,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,16 +37,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.idem.AppState
-import com.example.idem.data.DailyTask
-import com.example.idem.data.NegativeBehavior
-import com.example.idem.data.PositiveTask
-import com.example.idem.util.Dates
+import com.example.idem.core.Dates
+import com.example.idem.data.model.DailyTask
+import com.example.idem.data.model.NegativeBehavior
+import com.example.idem.data.model.PositiveTask
+import com.example.idem.ui.Ui
+import com.example.idem.ui.components.AppButton
+import com.example.idem.ui.components.AppTextField
+import com.example.idem.ui.components.EmptyTip
 import java.util.Calendar
 
 @Composable
-fun BehaviorPanel(state: AppState) {
-    var subTab by remember { mutableStateOf(0) }
+fun HabitsScreen(vm: HabitsViewModel) {
+    var subTab by rememberSaveable { mutableIntStateOf(0) }
 
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -52,7 +57,7 @@ fun BehaviorPanel(state: AppState) {
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
                 .background(Ui.Panel2)
-                .padding(4.dp)
+                .padding(4.dp),
         ) {
             SubTab("Daily", 0, subTab) { subTab = it }
             SubTab("Positive", 1, subTab) { subTab = it }
@@ -61,9 +66,9 @@ fun BehaviorPanel(state: AppState) {
         Spacer(Modifier.height(14.dp))
 
         when (subTab) {
-            0 -> DailyPanel(state)
-            1 -> PositivePanel(state)
-            2 -> NegativePanel(state)
+            0 -> DailyPanel(vm)
+            1 -> PositivePanel(vm)
+            2 -> NegativePanel(vm)
         }
     }
 }
@@ -83,13 +88,13 @@ private fun RowScope.SubTab(label: String, index: Int, selected: Int, onSelect: 
             .background(if (isSelected) activeColor else Color.Transparent)
             .clickable { onSelect(index) }
             .padding(vertical = 9.dp),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             label,
             color = if (isSelected) Color.White else Ui.TextMid,
             fontSize = 13.sp,
-            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
         )
     }
 }
@@ -100,7 +105,7 @@ private fun ListCard(
     modifier: Modifier = Modifier,
     emptyText: String,
     isEmpty: Boolean,
-    content: @Composable () -> Unit
+    content: @Composable () -> Unit,
 ) {
     Box(
         modifier
@@ -108,7 +113,7 @@ private fun ListCard(
             .clip(RoundedCornerShape(20.dp))
             .background(Ui.Card)
             .border(1.dp, Ui.Border, RoundedCornerShape(20.dp))
-            .padding(horizontal = 14.dp, vertical = 6.dp)
+            .padding(horizontal = 14.dp, vertical = 6.dp),
     ) {
         if (isEmpty) {
             EmptyTip(emptyText, Modifier.padding(vertical = 16.dp))
@@ -119,67 +124,21 @@ private fun ListCard(
 }
 
 @Composable
-private fun DailyPanel(state: AppState) {
-    var text by remember { mutableStateOf("") }
-    var viewDay by remember { mutableStateOf(Dates.startOfDay(System.currentTimeMillis())) }
-    val context = LocalContext.current
+private fun DailyPanel(vm: HabitsViewModel) {
+    var text by rememberSaveable { mutableStateOf("") }
+    val tasks by vm.dailyTasks.collectAsState()
+    val viewDay = vm.viewDayMillis
     val dateStr = Dates.dateStr(viewDay)
     val isToday = Dates.isSameDay(viewDay, System.currentTimeMillis())
 
     Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(11.dp))
-                    .background(Ui.Panel2)
-                    .clickable { viewDay = Dates.addDays(viewDay, -1) },
-                contentAlignment = Alignment.Center
-            ) { Text("←", color = Ui.TextHi, fontSize = 16.sp) }
-
-            Spacer(Modifier.width(8.dp))
-
-            Text(
-                if (isToday) "$dateStr · Today" else dateStr,
-                Modifier
-                    .clip(RoundedCornerShape(11.dp))
-                    .background(Ui.Panel2)
-                    .clickable {
-                        val c = Calendar.getInstance().apply { timeInMillis = viewDay }
-                        DatePickerDialog(
-                            context,
-                            { _, y, m, d ->
-                                viewDay = Calendar.getInstance().apply {
-                                    set(y, m, d, 0, 0, 0)
-                                    set(Calendar.MILLISECOND, 0)
-                                }.timeInMillis
-                            },
-                            c.get(Calendar.YEAR),
-                            c.get(Calendar.MONTH),
-                            c.get(Calendar.DAY_OF_MONTH)
-                        ).show()
-                    }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                color = Ui.TextHi,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium
-            )
-
-            Spacer(Modifier.width(8.dp))
-
-            Box(
-                Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(11.dp))
-                    .background(Ui.Panel2)
-                    .clickable { viewDay = Dates.addDays(viewDay, 1) },
-                contentAlignment = Alignment.Center
-            ) { Text("→", color = Ui.TextHi, fontSize = 16.sp) }
-        }
+        DayNavigator(
+            viewDay = viewDay,
+            isToday = isToday,
+            onPrev = { vm.prevDay() },
+            onNext = { vm.nextDay() },
+            onPick = { y, m, d -> vm.setViewDay(y, m, d) },
+        )
 
         Spacer(Modifier.height(10.dp))
 
@@ -189,7 +148,7 @@ private fun DailyPanel(state: AppState) {
                 Spacer(Modifier.width(8.dp))
                 AppButton("＋ Add", onClick = {
                     if (text.trim().isNotEmpty()) {
-                        state.addDailyTask(text)
+                        vm.addDaily(text)
                         text = ""
                     }
                 }, textSize = 13, bold = true)
@@ -200,18 +159,16 @@ private fun DailyPanel(state: AppState) {
         ListCard(
             Modifier.weight(1f),
             if (isToday) "No daily tasks yet. Add one above." else "Nothing recorded for this day.",
-            state.dailyTasks.isEmpty()
+            tasks.isEmpty(),
         ) {
             LazyColumn(Modifier.fillMaxSize()) {
-                items(state.dailyTasks, key = { it.id }) { t ->
+                items(tasks, key = { it.id }) { task ->
                     DailyTaskRow(
-                        t = t,
-                        done = dateStr in t.completedDates,
+                        task = task,
+                        done = dateStr in task.completedDates,
                         editable = isToday,
-                        onToggle = { state.toggleDaily(t.id) },
-                        onDelete = {
-                            state.askConfirm("Delete this daily task?") { state.delDaily(t.id) }
-                        }
+                        onToggle = { vm.toggleDaily(task.id) },
+                        onDelete = { vm.deleteDaily(task.id) },
                     )
                 }
             }
@@ -220,68 +177,133 @@ private fun DailyPanel(state: AppState) {
 }
 
 @Composable
+private fun DayNavigator(
+    viewDay: Long,
+    isToday: Boolean,
+    onPrev: () -> Unit,
+    onNext: () -> Unit,
+    onPick: (Int, Int, Int) -> Unit,
+) {
+    // Kept as a tiny wrapper so the date picker wiring stays in one place.
+    val context = LocalContext.current
+    val dateStr = Dates.dateStr(viewDay)
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(34.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(Ui.Panel2)
+                .clickable { onPrev() },
+            contentAlignment = Alignment.Center,
+        ) { Text("←", color = Ui.TextHi, fontSize = 16.sp) }
+
+        Spacer(Modifier.width(8.dp))
+
+        Text(
+            if (isToday) "$dateStr · Today" else dateStr,
+            Modifier
+                .clip(RoundedCornerShape(11.dp))
+                .background(Ui.Panel2)
+                .clickable {
+                    val c = Calendar.getInstance().apply { timeInMillis = viewDay }
+                    DatePickerDialog(
+                        context,
+                        { _, y, m, d -> onPick(y, m, d) },
+                        c.get(Calendar.YEAR),
+                        c.get(Calendar.MONTH),
+                        c.get(Calendar.DAY_OF_MONTH),
+                    ).show()
+                }
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            color = Ui.TextHi,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+        )
+
+        Spacer(Modifier.width(8.dp))
+
+        Box(
+            Modifier
+                .size(34.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(Ui.Panel2)
+                .clickable { onNext() },
+            contentAlignment = Alignment.Center,
+        ) { Text("→", color = Ui.TextHi, fontSize = 16.sp) }
+    }
+}
+
+@Composable
 private fun DailyTaskRow(
-    t: DailyTask,
+    task: DailyTask,
     done: Boolean,
     editable: Boolean,
     onToggle: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
 ) {
     Row(
         Modifier
             .fillMaxWidth()
             .padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             if (done) "☑" else "☐",
             if (editable) Modifier.clickable { onToggle() } else Modifier,
             color = if (done) Ui.Green else Ui.TextMid,
-            fontSize = 20.sp
+            fontSize = 20.sp,
         )
         Spacer(Modifier.width(10.dp))
         Text(
-            t.name,
+            task.name,
             Modifier.weight(1f),
             color = if (done) Ui.TextLow else Ui.TextHi,
             fontSize = 14.sp,
-            textDecoration = if (done) TextDecoration.LineThrough else TextDecoration.None
+            textDecoration = if (done) TextDecoration.LineThrough else TextDecoration.None,
         )
         if (editable) {
             Text(
                 "✕",
                 Modifier.clickable { onDelete() }.padding(start = 6.dp),
                 color = Ui.Red,
-                fontSize = 16.sp
+                fontSize = 16.sp,
             )
         }
     }
 }
 
 @Composable
-private fun PositivePanel(state: AppState) {
-    var text by remember { mutableStateOf("") }
+private fun PositivePanel(vm: HabitsViewModel) {
+    var text by rememberSaveable { mutableStateOf("") }
+    val tasks by vm.positiveTasks.collectAsState()
+
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             AppTextField(text, { text = it }, Modifier.weight(1f), placeholder = "Add a one-time goal")
             Spacer(Modifier.width(8.dp))
             AppButton("＋ Add", onClick = {
                 if (text.trim().isNotEmpty()) {
-                    state.addPositive(text)
+                    vm.addPositive(text)
                     text = ""
                 }
             }, textSize = 13, bold = true)
         }
         Spacer(Modifier.height(12.dp))
-        ListCard(Modifier.weight(1f), "No goals yet. Add something you want to finish.", state.positiveTasks.isEmpty()) {
+        ListCard(
+            Modifier.weight(1f),
+            "No goals yet. Add something you want to finish.",
+            tasks.isEmpty(),
+        ) {
             LazyColumn(Modifier.fillMaxSize()) {
-                items(state.positiveTasks, key = { it.id }) { t ->
+                items(tasks, key = { it.id }) { task ->
                     PositiveTaskRow(
-                        t = t,
-                        onToggle = { state.togglePositive(t.id) },
-                        onDelete = {
-                            state.askConfirm("Delete this goal?") { state.delPositive(t.id) }
-                        }
+                        task = task,
+                        onToggle = { vm.togglePositive(task.id) },
+                        onDelete = { vm.deletePositive(task.id) },
                     )
                 }
             }
@@ -290,32 +312,32 @@ private fun PositivePanel(state: AppState) {
 }
 
 @Composable
-private fun PositiveTaskRow(t: PositiveTask, onToggle: () -> Unit, onDelete: () -> Unit) {
+private fun PositiveTaskRow(task: PositiveTask, onToggle: () -> Unit, onDelete: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
             .padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            if (t.done) "☑" else "☐",
+            if (task.done) "☑" else "☐",
             Modifier.clickable { onToggle() },
-            color = if (t.done) Ui.Green else Ui.TextMid,
-            fontSize = 20.sp
+            color = if (task.done) Ui.Green else Ui.TextMid,
+            fontSize = 20.sp,
         )
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                t.name,
-                color = if (t.done) Ui.TextLow else Ui.TextHi,
+                task.name,
+                color = if (task.done) Ui.TextLow else Ui.TextHi,
                 fontSize = 14.sp,
-                textDecoration = if (t.done) TextDecoration.LineThrough else TextDecoration.None
+                textDecoration = if (task.done) TextDecoration.LineThrough else TextDecoration.None,
             )
-            if (t.done && t.finishTime != null) {
+            if (task.done && task.finishTime != null) {
                 Text(
-                    "Completed on ${Dates.dateStr(t.finishTime)}",
+                    "Completed on ${Dates.dateStr(task.finishTime)}",
                     color = Ui.TextLow,
-                    fontSize = 12.sp
+                    fontSize = 12.sp,
                 )
             }
         }
@@ -323,38 +345,40 @@ private fun PositiveTaskRow(t: PositiveTask, onToggle: () -> Unit, onDelete: () 
             "✕",
             Modifier.clickable { onDelete() }.padding(start = 6.dp),
             color = Ui.Red,
-            fontSize = 16.sp
+            fontSize = 16.sp,
         )
     }
 }
 
 @Composable
-private fun NegativePanel(state: AppState) {
-    var text by remember { mutableStateOf("") }
+private fun NegativePanel(vm: HabitsViewModel) {
+    var text by rememberSaveable { mutableStateOf("") }
+    val behaviors by vm.negativeBehaviors.collectAsState()
+
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             AppTextField(text, { text = it }, Modifier.weight(1f), placeholder = "Add a habit to keep in check")
             Spacer(Modifier.width(8.dp))
             AppButton("＋ Add", onClick = {
                 if (text.trim().isNotEmpty()) {
-                    state.addNegative(text)
+                    vm.addNegative(text)
                     text = ""
                 }
             }, textSize = 13, bold = true)
         }
         Spacer(Modifier.height(12.dp))
-        ListCard(Modifier.weight(1f), "Nothing tracked yet. Add a habit above.", state.negativeBehaviors.isEmpty()) {
+        ListCard(
+            Modifier.weight(1f),
+            "Nothing tracked yet. Add a habit above.",
+            behaviors.isEmpty(),
+        ) {
             LazyColumn(Modifier.fillMaxSize()) {
-                items(state.negativeBehaviors, key = { it.id }) { b ->
+                items(behaviors, key = { it.id }) { behavior ->
                     NegativeRow(
-                        b = b,
-                        onAdd = { state.addNegativeRecord(b.id) },
-                        onUndo = {
-                            state.askConfirm("Undo the most recent record?") { state.undoNegativeRecord(b.id) }
-                        },
-                        onDelete = {
-                            state.askConfirm("Delete this habit and all of its records?") { state.delNegative(b.id) }
-                        }
+                        behavior = behavior,
+                        onAdd = { vm.addNegativeRecord(behavior.id) },
+                        onUndo = { vm.undoNegativeRecord(behavior.id) },
+                        onDelete = { vm.deleteNegative(behavior.id) },
                     )
                 }
             }
@@ -364,37 +388,41 @@ private fun NegativePanel(state: AppState) {
 
 @Composable
 private fun NegativeRow(
-    b: NegativeBehavior,
+    behavior: NegativeBehavior,
     onAdd: () -> Unit,
     onUndo: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
 ) {
-    val count = b.records.size
+    val count = behavior.records.size
     Row(
         Modifier
             .fillMaxWidth()
             .padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(b.name, color = Ui.TextHi, fontSize = 14.sp)
+                Text(behavior.name, color = Ui.TextHi, fontSize = 14.sp)
                 Spacer(Modifier.width(6.dp))
                 Box(
                     Modifier
                         .clip(CircleShape)
                         .background(Ui.RedSoft)
-                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
                 ) {
                     Text("×$count", color = Ui.Red, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
             }
-            val lastText = if (count > 0) "Last: ${Dates.fullDateTime(b.records.last())}" else "No records yet"
+            val lastText = if (count > 0) {
+                "Last: ${Dates.fullDateTime(behavior.records.last())}"
+            } else {
+                "No records yet"
+            }
             Text(lastText, color = Ui.TextLow, fontSize = 12.sp)
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             AppButton("+1", onClick = onAdd, container = Ui.Green, textSize = 12)
             AppButton("Undo", onClick = onUndo, container = Ui.Btn, textSize = 12, enabled = count > 0)
@@ -402,7 +430,7 @@ private fun NegativeRow(
                 "✕",
                 Modifier.clickable { onDelete() }.padding(start = 2.dp),
                 color = Ui.Red,
-                fontSize = 16.sp
+                fontSize = 16.sp,
             )
         }
     }

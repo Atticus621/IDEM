@@ -10,7 +10,7 @@ import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.example.idem.R
-import com.example.idem.data.CalendarEvent
+import com.example.idem.data.model.CalendarEvent
 
 /** Posts the "event starting soon" notification when an alarm fires. */
 class ReminderReceiver : BroadcastReceiver() {
@@ -23,7 +23,7 @@ class ReminderReceiver : BroadcastReceiver() {
         val channelId = "event_reminders"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             nm.createNotificationChannel(
-                NotificationChannel(channelId, "Event reminders", NotificationManager.IMPORTANCE_HIGH)
+                NotificationChannel(channelId, "Event reminders", NotificationManager.IMPORTANCE_HIGH),
             )
         }
         val notification = NotificationCompat.Builder(context, channelId)
@@ -51,14 +51,14 @@ object ReminderScheduler {
         if (triggerAt <= System.currentTimeMillis()) return
 
         val intent = Intent(context, ReminderReceiver::class.java).apply {
-            putExtra("name", event.subName.ifEmpty { event.mainName })
+            putExtra("name", event.title.ifEmpty { event.categoryName })
             putExtra("location", event.location)
         }
         val pi = PendingIntent.getBroadcast(
             context,
             event.id.hashCode(),
             intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
@@ -70,7 +70,7 @@ object ReminderScheduler {
             context,
             eventId.hashCode(),
             intent,
-            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
         ) ?: return
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         am.cancel(pi)

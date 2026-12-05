@@ -1,4 +1,4 @@
-package com.example.idem.ui
+package com.example.idem.ui.week
 
 import android.app.DatePickerDialog
 import androidx.compose.foundation.background
@@ -20,6 +20,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,48 +38,50 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.idem.AppState
-import com.example.idem.data.CalendarEvent
-import com.example.idem.util.Dates
+import com.example.idem.core.Dates
+import com.example.idem.data.model.CalendarEvent
+import com.example.idem.domain.WeekEventBlock
+import com.example.idem.domain.WeekLayout
+import com.example.idem.ui.Ui
+import com.example.idem.ui.components.AppButton
 import java.util.Calendar
 
 private val DAY_NAMES = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-private const val FIRST_HOUR = 7
-private const val LAST_HOUR = 22
-private const val HOUR_COUNT = LAST_HOUR - FIRST_HOUR + 1
 
 @Composable
-fun WeekCalendarPanel(state: AppState) {
+fun WeekScreen(vm: WeekViewModel) {
     val context = LocalContext.current
+    val events by vm.allEvents.collectAsState()
+
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            AppButton("‹", onClick = { state.changeWeek(-1) }, container = Ui.Panel2, textSize = 16)
+            AppButton("‹", onClick = { vm.changeWeek(-1) }, container = Ui.Panel2, textSize = 16)
             Text(
-                weekRangeText(state.calendarStartMillis) + "  ▾",
+                weekRangeText(vm.weekStartMillis) + "  ▾",
                 Modifier
                     .weight(1f)
                     .padding(horizontal = 6.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(Ui.Panel2)
                     .clickable {
-                        val c = Calendar.getInstance().apply { timeInMillis = state.calendarStartMillis }
+                        val c = Calendar.getInstance().apply { timeInMillis = vm.weekStartMillis }
                         DatePickerDialog(
                             context,
-                            { _, y, m, d -> state.setCalendarWeekFromDate(y, m, d) },
+                            { _, y, m, d -> vm.setWeekFromDate(y, m, d) },
                             c.get(Calendar.YEAR),
                             c.get(Calendar.MONTH),
-                            c.get(Calendar.DAY_OF_MONTH)
+                            c.get(Calendar.DAY_OF_MONTH),
                         ).show()
                     }
                     .padding(vertical = 8.dp),
                 textAlign = TextAlign.Center,
                 color = Ui.Primary,
                 fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
             )
-            AppButton("Today", onClick = { state.goThisWeek() }, container = Ui.PrimarySoft, textSize = 12)
+            AppButton("Today", onClick = { vm.goThisWeek() }, container = Ui.PrimarySoft, textSize = 12)
             Spacer(Modifier.width(6.dp))
-            AppButton("›", onClick = { state.changeWeek(1) }, container = Ui.Panel2, textSize = 16)
+            AppButton("›", onClick = { vm.changeWeek(1) }, container = Ui.Panel2, textSize = 16)
         }
 
         Spacer(Modifier.height(10.dp))
@@ -87,7 +92,7 @@ fun WeekCalendarPanel(state: AppState) {
                 .weight(1f)
                 .clip(RoundedCornerShape(20.dp))
                 .border(1.dp, Ui.Border, RoundedCornerShape(20.dp))
-                .background(Ui.Card)
+                .background(Ui.Card),
         ) {
             // Fit all seven days in the available width, and scale hour rows so
             // the whole 07:00–23:00 range fits the available height. On very
@@ -95,15 +100,14 @@ fun WeekCalendarPanel(state: AppState) {
             val timeColW = 36.dp
             val dayW = (maxWidth - timeColW) / 7
             val headerH = 32.dp
-            val hourH = ((maxHeight - headerH) / HOUR_COUNT).coerceIn(18.dp, 64.dp)
+            val hourH = ((maxHeight - headerH) / WeekLayout.HOUR_COUNT).coerceIn(18.dp, 64.dp)
 
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                val monday = Dates.startOfWeek(state.calendarStartMillis)
-                // header
+                val monday = Dates.startOfWeek(vm.weekStartMillis)
                 Row(Modifier.height(headerH)) {
                     Box(
                         Modifier.width(timeColW).height(headerH).background(Ui.Panel2),
-                        contentAlignment = Alignment.Center
+                        contentAlignment = Alignment.Center,
                     ) { Text("Time", fontSize = 9.sp, color = Ui.TextMid) }
 
                     for (i in 0..6) {
@@ -111,76 +115,70 @@ fun WeekCalendarPanel(state: AppState) {
                         val isToday = Dates.isSameDay(day, System.currentTimeMillis())
                         Box(
                             Modifier.width(dayW).height(headerH).background(Ui.Panel2),
-                            contentAlignment = Alignment.Center
+                            contentAlignment = Alignment.Center,
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(
                                     DAY_NAMES[i],
                                     fontSize = 10.sp,
                                     color = if (isToday) Ui.Primary else Ui.TextMid,
-                                    fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal
+                                    fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
                                 )
                                 Text(
                                     Dates.monthDay(day),
                                     fontSize = 9.sp,
-                                    color = if (isToday) Ui.Primary else Ui.TextLow
+                                    color = if (isToday) Ui.Primary else Ui.TextLow,
                                 )
                             }
                         }
                     }
                 }
 
-                Box(Modifier.fillMaxWidth().height(hourH * HOUR_COUNT)) {
+                Box(Modifier.fillMaxWidth().height(hourH * WeekLayout.HOUR_COUNT)) {
                     // Base grid (time labels + clickable empty cells)
                     Column {
-                        for (h in FIRST_HOUR..LAST_HOUR) {
+                        for (h in WeekLayout.FIRST_HOUR..WeekLayout.LAST_HOUR) {
                             Row(Modifier.height(hourH)) {
                                 Box(
                                     Modifier.width(timeColW).height(hourH).background(Ui.Panel2),
-                                    contentAlignment = Alignment.Center
+                                    contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
                                         "${Dates.pad2(h)}:00",
                                         fontSize = 8.sp,
                                         color = Ui.TextMid,
-                                        fontWeight = FontWeight.Medium
+                                        fontWeight = FontWeight.Medium,
                                     )
                                 }
                                 for (i in 0..6) {
                                     val day = Dates.addDays(monday, i)
-                                    val cellStart = day + h * 3600000L
+                                    val cellStart = day + h * 3_600_000L
                                     GridCell(
                                         width = dayW,
                                         height = hourH,
-                                        onClick = { state.openCalendarEventModal(cellStart) }
+                                        onClick = { vm.openAddEvent(cellStart) },
                                     )
                                 }
                             }
                         }
                     }
 
-                    // Event overlay: one continuous block per event, right of
-                    // the time column, so long names can center & wrap freely.
+                    // Event overlay: one continuous block per event.
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .height(hourH * HOUR_COUNT)
-                            .padding(start = timeColW)
+                            .height(hourH * WeekLayout.HOUR_COUNT)
+                            .padding(start = timeColW),
                     ) {
                         for (i in 0..6) {
                             val day = Dates.addDays(monday, i)
-                            val gridTop = day + FIRST_HOUR * 3600000L
-                            val gridBottom = day + (LAST_HOUR + 1) * 3600000L
-                            val dayEvents = state.calendarEvents.filter {
-                                it.start < gridBottom && it.end > gridTop
-                            }
                             DayEventsColumn(
                                 width = dayW,
-                                height = hourH * HOUR_COUNT,
+                                height = hourH * WeekLayout.HOUR_COUNT,
                                 dayStart = day,
-                                events = dayEvents,
-                                onEdit = { ev -> state.openEditCalendarEvent(ev.id) },
-                                onSelect = { evs -> state.openEventPicker(evs) }
+                                events = events,
+                                onEdit = { ev -> vm.openEditEvent(ev.id) },
+                                onSelect = { evs -> vm.openEventPicker(evs) },
                             )
                         }
                     }
@@ -192,9 +190,13 @@ fun WeekCalendarPanel(state: AppState) {
             "Tap an empty cell to add an event; tap an event to edit it.",
             fontSize = 11.sp,
             color = Ui.TextLow,
-            modifier = Modifier.padding(top = 8.dp, start = 2.dp)
+            modifier = Modifier.padding(top = 8.dp, start = 2.dp),
         )
     }
+
+    if (vm.dialog != null) EventDialog(vm)
+    vm.pickerEvents?.let { EventPickerDialog(vm, it) }
+    if (vm.showCategoryManager) WeekCategoryDialog(vm)
 }
 
 @Composable
@@ -210,10 +212,10 @@ private fun GridCell(width: Dp, height: Dp, onClick: () -> Unit) {
                     color = Color(0xFFEEF2F7),
                     topLeft = Offset(stroke / 2f, stroke / 2f),
                     size = Size(size.width - stroke, size.height - stroke),
-                    style = Stroke(width = stroke)
+                    style = Stroke(width = stroke),
                 )
             }
-            .clickable { onClick() }
+            .clickable { onClick() },
     )
 }
 
@@ -224,74 +226,82 @@ private fun DayEventsColumn(
     dayStart: Long,
     events: List<CalendarEvent>,
     onEdit: (CalendarEvent) -> Unit,
-    onSelect: (List<CalendarEvent>) -> Unit
+    onSelect: (List<CalendarEvent>) -> Unit,
 ) {
-    val gridTop = dayStart + FIRST_HOUR * 3600000L
-    val gridBottom = dayStart + (LAST_HOUR + 1) * 3600000L
-    val gridMillis = HOUR_COUNT * 3600000L
+    val blocks = remember(events, dayStart) { WeekLayout.build(events, dayStart) }
 
     Box(Modifier.width(width).height(height)) {
-        events.forEach { ev ->
-            val top = maxOf(ev.start, gridTop)
-            val bottom = minOf(ev.end, gridBottom)
-            if (bottom <= top) return@forEach
-            val y = height * ((top - gridTop).toFloat() / gridMillis.toFloat())
-            val h = height * ((bottom - top).toFloat() / gridMillis.toFloat())
+        blocks.forEach { block ->
+            EventBlockView(
+                block = block,
+                height = height,
+                onEdit = onEdit,
+                onSelect = onSelect,
+            )
+        }
+    }
+}
 
-            val overlapping = events.filter { other ->
-                other.id != ev.id && other.start < ev.end && other.end > ev.start
+@Composable
+private fun EventBlockView(
+    block: WeekEventBlock,
+    height: Dp,
+    onEdit: (CalendarEvent) -> Unit,
+    onSelect: (List<CalendarEvent>) -> Unit,
+) {
+    val event = block.event
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .offset(y = height * block.topFraction)
+            .height(height * block.heightFraction)
+            .padding(horizontal = 1.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(Ui.parse(event.categoryColor))
+            .clickable {
+                if (block.overlapping.isNotEmpty()) {
+                    onSelect(listOf(event) + block.overlapping)
+                } else {
+                    onEdit(event)
+                }
             }
-
+            .padding(horizontal = 3.dp, vertical = 2.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                event.title.ifEmpty { event.categoryName },
+                color = Color.White,
+                fontSize = 9.sp,
+                textAlign = TextAlign.Center,
+                maxLines = 10,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (event.location.isNotEmpty()) {
+                Text(
+                    "@${event.location}",
+                    color = Color.White.copy(alpha = 0.9f),
+                    fontSize = 7.sp,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (block.overlapping.isNotEmpty()) {
             Box(
                 Modifier
-                    .fillMaxWidth()
-                    .offset(y = y)
-                    .height(h)
-                    .padding(horizontal = 1.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(Ui.parse(ev.mainColor))
-                    .clickable {
-                        if (overlapping.isNotEmpty()) onSelect(listOf(ev) + overlapping) else onEdit(ev)
-                    }
-                    .padding(horizontal = 3.dp, vertical = 2.dp),
-                contentAlignment = Alignment.Center
+                    .align(Alignment.BottomEnd)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(Ui.Red)
+                    .padding(horizontal = 5.dp, vertical = 1.dp),
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        ev.subName.ifEmpty { ev.mainName },
-                        color = Color.White,
-                        fontSize = 9.sp,
-                        textAlign = TextAlign.Center,
-                        maxLines = 10,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (ev.location.isNotEmpty()) {
-                        Text(
-                            "@${ev.location}",
-                            color = Color.White.copy(alpha = 0.9f),
-                            fontSize = 7.sp,
-                            textAlign = TextAlign.Center,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-                if (overlapping.isNotEmpty()) {
-                    Box(
-                        Modifier
-                            .align(Alignment.BottomEnd)
-                            .clip(RoundedCornerShape(7.dp))
-                            .background(Ui.Red)
-                            .padding(horizontal = 5.dp, vertical = 1.dp)
-                    ) {
-                        Text(
-                            "${overlapping.size + 1}",
-                            color = Color.White,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
+                Text(
+                    "${block.overlapping.size + 1}",
+                    color = Color.White,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                )
             }
         }
     }
