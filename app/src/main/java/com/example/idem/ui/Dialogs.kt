@@ -1,6 +1,5 @@
 package com.example.idem.ui
 
-import android.app.DatePickerDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -22,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -64,6 +62,8 @@ fun RecordDialog(state: AppState) {
     var minuteText by remember { mutableStateOf("") }
     var duration by remember { mutableStateOf(50) }
 
+    val isEditing = state.editingRecordId != null
+
     LaunchedEffect(Unit) {
         if (state.calendarMode) {
             val s = state.pendingCalendarStart
@@ -72,12 +72,24 @@ fun RecordDialog(state: AppState) {
                 hourText = Dates.pad2(c.get(Calendar.HOUR_OF_DAY))
                 minuteText = Dates.pad2(c.get(Calendar.MINUTE))
             }
+        } else {
+            // Editing: default the time to the record's own time, not now.
+            val rec = state.editingRecord()
+            if (rec != null) {
+                val c = Calendar.getInstance().apply { timeInMillis = rec.timestamp }
+                hourText = Dates.pad2(c.get(Calendar.HOUR_OF_DAY))
+                minuteText = Dates.pad2(c.get(Calendar.MINUTE))
+            }
         }
     }
 
-    Modal(onDismiss = { state.showRecordModal = false }) {
+    Modal(onDismiss = { state.closeRecordModal() }) {
         Text(
-            if (state.calendarMode) "📅 Add Calendar Event" else "📌 Add Record",
+            when {
+                state.calendarMode -> "📅 Add Calendar Event"
+                isEditing -> "✏️ Edit Record"
+                else -> "📌 Add Record"
+            },
             color = Ui.TextHi,
             fontSize = 19.sp,
             fontWeight = FontWeight.Bold
@@ -143,7 +155,9 @@ fun RecordDialog(state: AppState) {
 
         Spacer(Modifier.height(14.dp))
         Text(
-            if (state.calendarMode) "Event start time" else "Record time (leave blank to use now)",
+            if (state.calendarMode) "Event start time"
+            else if (isEditing) "Record time"
+            else "Record time (leave blank to use now)",
             color = Ui.TextMid,
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium
@@ -188,7 +202,7 @@ fun RecordDialog(state: AppState) {
             )
             AppButton(
                 "Cancel",
-                onClick = { state.showRecordModal = false },
+                onClick = { state.closeRecordModal() },
                 container = Ui.Btn,
                 modifier = Modifier.weight(1f),
                 textSize = 15
@@ -209,189 +223,6 @@ private fun DurationChip(label: String, selected: Boolean, onClick: () -> Unit) 
         Text(
             label,
             color = if (selected) Color.White else Ui.TextMid,
-            fontSize = 13.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
-        )
-    }
-}
-
-// ---------------- Edit existing record ----------------
-
-@Composable
-fun EditRecordDialog(state: AppState) {
-    val rec = state.editingRecord() ?: return
-    var dateMillis by remember(rec.id) { mutableStateOf(Dates.startOfDay(rec.timestamp)) }
-    val startCal = remember(rec.id) { Calendar.getInstance().apply { timeInMillis = rec.timestamp } }
-    var hourText by remember(rec.id) { mutableStateOf(Dates.pad2(startCal.get(Calendar.HOUR_OF_DAY))) }
-    var minuteText by remember(rec.id) { mutableStateOf(Dates.pad2(startCal.get(Calendar.MINUTE))) }
-    var mainName by remember(rec.id) { mutableStateOf(rec.mainName) }
-    var mainColor by remember(rec.id) { mutableStateOf(rec.mainColor) }
-    var subName by remember(rec.id) { mutableStateOf(rec.subName) }
-    var subColor by remember(rec.id) { mutableStateOf(rec.subColor) }
-    var showPalette by remember(rec.id) { mutableStateOf(false) }
-    val context = LocalContext.current
-
-    Modal(onDismiss = { state.closeEditRecord() }) {
-        Text("✏️ Edit Record", color = Ui.TextHi, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(14.dp))
-
-        Text("Main label", color = Ui.TextMid, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-        Spacer(Modifier.height(6.dp))
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            state.mainLabels.forEach { label ->
-                LabelChip(label.name, label.color, label.name == mainName) {
-                    mainName = label.name
-                    mainColor = label.color
-                    if (subName.isNotEmpty() && state.subLabels.none { it.name == subName && it.parent == label.name }) {
-                        subName = ""
-                        subColor = ""
-                    }
-                }
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-        Text("Sub-label", color = Ui.TextMid, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-        Spacer(Modifier.height(6.dp))
-        val mainLabel = state.mainLabels.firstOrNull { it.name == mainName }
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            LabelChip("None", "#94a3b8", subName.isEmpty()) {
-                subName = ""
-                subColor = ""
-            }
-            state.subLabelsFor(mainLabel).forEach { label ->
-                LabelChip(label.name, label.color, label.name == subName) {
-                    subName = label.name
-                    subColor = label.color
-                }
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-        Text("Segment color", color = Ui.TextMid, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-        Spacer(Modifier.height(6.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Ui.parse(mainColor))
-                    .clickable { showPalette = !showPalette }
-            )
-            Spacer(Modifier.width(10.dp))
-            Text(mainColor, color = Ui.TextMid, fontSize = 13.sp, modifier = Modifier.weight(1f))
-        }
-        if (showPalette) {
-            Spacer(Modifier.height(8.dp))
-            PaletteGrid(mainColor) { hex -> mainColor = hex }
-        }
-
-        Spacer(Modifier.height(12.dp))
-        Text("Date", color = Ui.TextMid, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-        Spacer(Modifier.height(6.dp))
-        AppButton(
-            text = "${Dates.dateStr(dateMillis)}  📅",
-            onClick = {
-                val c = Calendar.getInstance().apply { timeInMillis = dateMillis }
-                DatePickerDialog(
-                    context,
-                    { _, y, m, d ->
-                        dateMillis = Calendar.getInstance().apply {
-                            set(y, m, d, 0, 0, 0)
-                            set(Calendar.MILLISECOND, 0)
-                        }.timeInMillis
-                    },
-                    c.get(Calendar.YEAR),
-                    c.get(Calendar.MONTH),
-                    c.get(Calendar.DAY_OF_MONTH)
-                ).show()
-            },
-            container = Ui.Btn,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(Modifier.height(12.dp))
-        Text("Time", color = Ui.TextMid, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-        Spacer(Modifier.height(6.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            AppTextField(
-                hourText,
-                { hourText = it.filter { c -> c.isDigit() }.take(2) },
-                Modifier.width(72.dp),
-                placeholder = "HH",
-                keyboardType = KeyboardType.Number
-            )
-            Text(":", color = Ui.TextMid, fontSize = 16.sp, modifier = Modifier.padding(horizontal = 8.dp))
-            AppTextField(
-                minuteText,
-                { minuteText = it.filter { c -> c.isDigit() }.take(2) },
-                Modifier.width(72.dp),
-                placeholder = "MM",
-                keyboardType = KeyboardType.Number
-            )
-        }
-        Text(
-            "Use two digits, e.g. 08:05. Hour 00–23, minute 00–59.",
-            color = Ui.TextLow,
-            fontSize = 11.sp,
-            modifier = Modifier.padding(top = 5.dp)
-        )
-
-        Spacer(Modifier.height(22.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            AppButton(
-                "Update",
-                onClick = {
-                    val err = state.updateRecord(dateMillis, hourText, minuteText, mainName, mainColor, subName, subColor)
-                    if (err != null) state.alert(err)
-                },
-                container = Ui.Primary,
-                modifier = Modifier.weight(1f),
-                textSize = 15,
-                bold = true
-            )
-            AppButton(
-                "Cancel",
-                onClick = { state.closeEditRecord() },
-                container = Ui.Btn,
-                modifier = Modifier.weight(1f),
-                textSize = 15
-            )
-        }
-    }
-}
-
-@Composable
-private fun LabelChip(
-    name: String,
-    colorHex: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    Row(
-        Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) Ui.PrimarySoft else Ui.Btn)
-            .clickable { onClick() }
-            .padding(horizontal = 10.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            Modifier
-                .size(10.dp)
-                .clip(CircleShape)
-                .background(Ui.parse(colorHex))
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(
-            name,
-            color = if (selected) Ui.Primary else Ui.TextMid,
             fontSize = 13.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
         )

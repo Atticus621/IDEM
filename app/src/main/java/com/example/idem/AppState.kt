@@ -45,9 +45,8 @@ class AppState(val store: Store) {
     var showLabelPicker by mutableStateOf(false)
     var labelPickerType by mutableStateOf("main")
 
-    // Editing an existing record's timestamp.
+    // Non-null while editing an existing record through the shared record modal.
     var editingRecordId by mutableStateOf<String?>(null)
-    var showEditRecordModal by mutableStateOf(false)
 
     var confirmMessage by mutableStateOf<String?>(null)
     var confirmAction by mutableStateOf<(() -> Unit)?>(null)
@@ -180,6 +179,7 @@ class AppState(val store: Store) {
     fun openRecordModal() {
         calendarMode = false
         pendingCalendarStart = null
+        editingRecordId = null
         showRecordModal = true
     }
 
@@ -253,6 +253,31 @@ class AppState(val store: Store) {
             return null
         }
 
+        // Editing reuses the same modal; update instead of adding.
+        val editId = editingRecordId
+        if (editId != null) {
+            records = records.map {
+                if (it.id == editId) {
+                    it.copy(
+                        mainName = main.name,
+                        mainColor = main.color,
+                        subName = sub?.name ?: "",
+                        subColor = sub?.color ?: "",
+                        timestamp = recDate,
+                        displayTime = Dates.fullDateTime(recDate)
+                    )
+                } else {
+                    it
+                }
+            }.sortedBy { it.timestamp }
+            store.saveRecords(records)
+            editingRecordId = null
+            selectedMain = null
+            selectedSub = null
+            showRecordModal = false
+            return null
+        }
+
         val rec = TimeRecord(
             id = genId(),
             mainName = main.name,
@@ -275,67 +300,32 @@ class AppState(val store: Store) {
         store.saveRecords(records)
     }
 
-    // ---------- edit existing record ----------
+    // ---------- edit existing record (reuses the record modal) ----------
     fun editingRecord(): TimeRecord? = records.firstOrNull { it.id == editingRecordId }
 
-    fun openEditRecord(id: String) {
-        editingRecordId = id
-        showEditRecordModal = true
-    }
-
-    fun closeEditRecord() {
-        showEditRecordModal = false
-        editingRecordId = null
-    }
-
     /**
-     * Update every editable field of a record: date + time, main/sub label and
-     * the segment colour. Returns an error message on failure, or null on
-     * success (and closes the editor).
+     * Opens the shared record modal pre-filled with the record's labels; the
+     * time fields default to the record's own time (not now).
      */
-    fun updateRecord(
-        dateMillis: Long,
-        hourText: String,
-        minuteText: String,
-        mainName: String,
-        mainColor: String,
-        subName: String,
-        subColor: String
-    ): String? {
-        val id = editingRecordId ?: return "No record selected."
-        if (records.none { it.id == id }) return "Record not found."
-        val trimmedMain = mainName.trim()
-        if (trimmedMain.isEmpty()) return "Please choose a main label."
-        val h = hourText.toIntOrNull()
-        val m = minuteText.toIntOrNull()
-        if (h == null || m == null || h !in 0..23 || m !in 0..59) {
-            return "Invalid time: hour 00–23, minute 00–59."
+    fun openEditRecord(id: String) {
+        val rec = records.firstOrNull { it.id == id } ?: return
+        editingRecordId = id
+        calendarMode = false
+        pendingCalendarStart = null
+        selectedMain = mainLabels.firstOrNull { it.name == rec.mainName }
+            ?: Label(rec.mainName, rec.mainColor)
+        selectedSub = if (rec.subName.isNotEmpty()) {
+            subLabels.firstOrNull { it.name == rec.subName && it.parent == rec.mainName }
+                ?: Label(rec.subName, rec.subColor, rec.mainName)
+        } else {
+            null
         }
-        val c = Calendar.getInstance().apply {
-            timeInMillis = Dates.startOfDay(dateMillis)
-            set(Calendar.HOUR_OF_DAY, h)
-            set(Calendar.MINUTE, m)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-        val newTs = c.timeInMillis
-        records = records.map {
-            if (it.id == id) {
-                it.copy(
-                    timestamp = newTs,
-                    displayTime = Dates.fullDateTime(newTs),
-                    mainName = trimmedMain,
-                    mainColor = mainColor,
-                    subName = subName.trim(),
-                    subColor = subColor
-                )
-            } else {
-                it
-            }
-        }.sortedBy { it.timestamp }
-        store.saveRecords(records)
-        closeEditRecord()
-        return null
+        showRecordModal = true
+    }
+
+    fun closeRecordModal() {
+        showRecordModal = false
+        editingRecordId = null
     }
 
     fun todayLogs(): List<TimeRecord> {

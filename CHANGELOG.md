@@ -4,6 +4,13 @@ All notable changes to **24h Time Blocks** are documented here.
 The app follows [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 The persisted/backup data format has its own integer `SCHEMA_VERSION`.
 
+## [0.1.1] — 2026-12-05
+
+### Fixed
+- Editing a record now reuses the same dialog as adding one (label picker +
+  time). The time defaults to the record's own time, and the color follows the
+  chosen label instead of being a separate override.
+
 ## [0.1.0] — 2026-12-05
 
 ### Added

@@ -116,7 +116,6 @@ fun App(state: AppState) {
     if (state.showSettings) SettingsDialog(state)
     if (state.showRecordModal) RecordDialog(state)
     if (state.showLabelPicker) LabelPickerDialog(state)
-    if (state.showEditRecordModal && state.editingRecord() != null) EditRecordDialog(state)
 }
 
 @Composable
