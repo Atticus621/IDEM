@@ -4,7 +4,7 @@ All notable changes to **24h Time Blocks** are documented here.
 The app follows [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 The persisted/backup data format has its own integer `SCHEMA_VERSION`.
 
-## [Unreleased]
+## [0.7.0] — 2026-12-05
 
 ### Added
 - **Lock-screen quick add**: an optional ongoing notification opens a small
