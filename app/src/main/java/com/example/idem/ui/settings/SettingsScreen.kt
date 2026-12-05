@@ -6,6 +6,9 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -52,6 +55,48 @@ fun SettingsScreen(vm: SettingsViewModel) {
     var showExport by remember { mutableStateOf(false) }
     var showImport by remember { mutableStateOf(false) }
     val busy = vm.busy
+    val context = LocalContext.current
+
+    val overlayPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) {
+        if (Settings.canDrawOverlays(context)) {
+            vm.updateQuickAddEnabled(true)
+        } else {
+            vm.notify(
+                "“Display over other apps” is required for the lock-screen quick-add card.",
+            )
+        }
+    }
+
+    // Overlay permission gives Android the exemption needed to start the
+    // showWhenLocked card from a lock-screen notification action.
+    fun requestOverlayOrEnable() {
+        if (Settings.canDrawOverlays(context)) {
+            vm.updateQuickAddEnabled(true)
+        } else {
+            runCatching {
+                overlayPermissionLauncher.launch(
+                    Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:${context.packageName}"),
+                    ),
+                )
+            }.onFailure {
+                vm.notify("Could not open the “Display over other apps” settings.")
+            }
+        }
+    }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            requestOverlayOrEnable()
+        } else {
+            vm.notify("Notification permission was denied.")
+        }
+    }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text("⚙ Settings", color = Ui.TextHi, fontSize = 19.sp, fontWeight = FontWeight.Bold)
@@ -100,6 +145,42 @@ fun SettingsScreen(vm: SettingsViewModel) {
             onClick = { showImport = true },
             container = Ui.Btn,
             modifier = Modifier.fillMaxWidth(),
+        )
+
+        Spacer(Modifier.height(18.dp))
+        Text("Quick add", color = Ui.TextHi, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(8.dp))
+        AppButton(
+            if (vm.quickAddEnabled) {
+                "🔕 Disable quick-add notification"
+            } else {
+                "🔔 Enable quick-add notification"
+            },
+            onClick = {
+                when {
+                    vm.quickAddEnabled -> vm.updateQuickAddEnabled(false)
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.POST_NOTIFICATIONS,
+                        ) != PackageManager.PERMISSION_GRANTED -> {
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                    else -> requestOverlayOrEnable()
+                }
+            },
+            container = if (vm.quickAddEnabled) Ui.Btn else Ui.PrimarySoft,
+            modifier = Modifier.fillMaxWidth(),
+            textSize = 13,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "Adds a lock-screen notification. Tap “Add record” to pick a main/sub-label " +
+                "and save the current time without unlocking. Android also requires the " +
+                "“Display over other apps” permission so the card can open over the lock " +
+                "screen; IDEM does not run a floating bubble.",
+            color = Ui.TextLow,
+            fontSize = 11.sp,
         )
 
         Spacer(Modifier.height(18.dp))

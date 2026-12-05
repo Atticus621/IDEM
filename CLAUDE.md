@@ -43,7 +43,9 @@ Hard rules:
 - `data/service/` — BackupManager, ScheduleService
 - `di/` — AppContainer, AppViewModelFactory
 - `ui/time`, `ui/week`, `ui/habits`, `ui/settings` — one ViewModel + Screen each
+- `ui/quickadd` — lock-screen quick-add Activity/Screen/ViewModel
 - `ui/components/` — shared controls, FeedbackHost, PaletteGrid
+- `data/platform/` — notifications, quick-add launcher, boot receiver, alarms
 
 ## Data notes
 
@@ -55,6 +57,10 @@ Hard rules:
 - An intentionally empty label list must stay empty (key presence matters).
 - Schedule import/export formats, examples and a generator:
   `docs/SCHEDULE_FORMAT.md`.
+- Lock-screen quick add: notification action → `QuickAddLaunchReceiver`
+  (broadcast) → `QuickAddActivity` with `showWhenLocked`. The activity PendingIntent
+  form would trigger the PIN bouncer on secure lock screens. Enabling also
+  requires `SYSTEM_ALERT_WINDOW` (the BAL exemption); no overlay bubble is drawn.
 
 ## Style
 

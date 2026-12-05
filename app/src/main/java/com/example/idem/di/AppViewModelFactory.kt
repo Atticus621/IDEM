@@ -3,6 +3,7 @@ package com.example.idem.di
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.example.idem.ui.habits.HabitsViewModel
+import com.example.idem.ui.quickadd.QuickAddViewModel
 import com.example.idem.ui.settings.SettingsViewModel
 import com.example.idem.ui.time.TimeViewModel
 import com.example.idem.ui.week.WeekViewModel
@@ -34,7 +35,13 @@ class AppViewModelFactory(private val container: AppContainer) : ViewModelProvid
                 container.clock,
                 container.backups,
                 container.scheduleService,
+                container.quickAddNotifier,
                 container.feedback,
+            )
+            modelClass.isAssignableFrom(QuickAddViewModel::class.java) -> QuickAddViewModel(
+                container.records,
+                container.labels,
+                container.clock,
             )
             else -> error("Unknown ViewModel: ${modelClass.name}")
         }

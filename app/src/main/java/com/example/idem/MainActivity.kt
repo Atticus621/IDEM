@@ -22,6 +22,8 @@ class MainActivity : ComponentActivity() {
             ),
         )
         val container = (application as IdemApplication).container
+        // Keep the optional lock-screen shortcut available after app restarts.
+        container.quickAddNotifier.showIfEnabled()
         setContent {
             IDEMTheme {
                 AppRoot(container)

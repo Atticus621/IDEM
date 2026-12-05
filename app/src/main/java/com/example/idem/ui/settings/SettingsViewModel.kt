@@ -2,6 +2,7 @@ package com.example.idem.ui.settings
 
 import android.app.Application
 import android.content.Context
+import android.provider.Settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -9,6 +10,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.idem.core.Clock
 import com.example.idem.data.model.AppInfo
+import com.example.idem.data.platform.QuickAddNotifier
 import com.example.idem.data.repository.OpResult
 import com.example.idem.data.service.BackupManager
 import com.example.idem.data.service.ScheduleService
@@ -27,6 +29,7 @@ class SettingsViewModel(
     private val clock: Clock,
     private val backups: BackupManager,
     private val scheduleService: ScheduleService,
+    private val quickAddNotifier: QuickAddNotifier,
     private val feedback: FeedbackState,
 ) : AndroidViewModel(application) {
 
@@ -35,6 +38,27 @@ class SettingsViewModel(
 
     var busy by mutableStateOf<String?>(null)
         private set
+
+    var quickAddEnabled by mutableStateOf(quickAddNotifier.isEnabled())
+        private set
+
+    fun updateQuickAddEnabled(enabled: Boolean) {
+        if (enabled && !Settings.canDrawOverlays(context)) {
+            feedback.notify(
+                "Enable “Display over other apps” for IDEM so the quick-add card can open over the lock screen.",
+            )
+            return
+        }
+        quickAddNotifier.setEnabled(enabled)
+        quickAddEnabled = quickAddNotifier.isEnabled()
+        feedback.notify(
+            if (enabled) {
+                "Quick-add notification enabled. Tap “Add record” on the lock screen."
+            } else {
+                "Quick-add notification disabled."
+            },
+        )
+    }
 
     // ---------- self-update ----------
 

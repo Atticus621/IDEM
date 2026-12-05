@@ -4,6 +4,22 @@ All notable changes to **24h Time Blocks** are documented here.
 The app follows [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 The persisted/backup data format has its own integer `SCHEMA_VERSION`.
 
+## [Unreleased]
+
+### Added
+- **Lock-screen quick add**: an optional ongoing notification opens a small
+  `showWhenLocked` card over the keyguard. Pick a main label and an optional
+  sub-label, then Save records the current time immediately.
+- Settings → Quick add toggles the notification and walks through the two
+  required permissions (notifications + "Display over other apps").
+- The notification is restored after reboot / app update when enabled.
+
+### Notes
+- The overlay permission is required by Android to start the card from a
+  lock-screen notification action; IDEM does not draw a persistent floating
+  bubble. Notification actions use a broadcast → `showWhenLocked` activity so
+  a secure lock screen does not force a PIN prompt first.
+
 ## [0.6.1] — 2026-12-05
 
 ### Added

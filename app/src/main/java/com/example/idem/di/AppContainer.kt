@@ -7,6 +7,7 @@ import com.example.idem.core.SystemClock
 import com.example.idem.data.local.SharedPreferencesStore
 import com.example.idem.data.local.StoreSchema
 import com.example.idem.data.platform.AndroidReminderGateway
+import com.example.idem.data.platform.QuickAddNotifier
 import com.example.idem.data.repository.HabitRepository
 import com.example.idem.data.repository.LabelRepository
 import com.example.idem.data.repository.RecordRepository
@@ -36,6 +37,7 @@ class AppContainer(context: Context) {
 
     val backups = BackupManager(labels, records, schedule, habits)
     val scheduleService = ScheduleService(schedule, labels)
+    val quickAddNotifier = QuickAddNotifier(appContext, store)
 
     /** App-wide notice/confirm dialog state. */
     val feedback = FeedbackState()

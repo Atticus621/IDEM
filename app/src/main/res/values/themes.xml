@@ -7,4 +7,17 @@
         <item name="android:windowBackground">#F4F7FB</item>
         <item name="android:windowLightStatusBar">true</item>
     </style>
+
+    <!-- Transparent, dimmed window used by the lock-screen quick-add card. -->
+    <style name="Theme.IDEM.QuickAdd" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:backgroundDimAmount">0.55</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
 </resources>

@@ -42,7 +42,8 @@ com.example.idem
     ├── time/                 # 24h 环 + 记录弹窗 + 标签选择
     ├── week/                 # 周视图 + 事件弹窗 + 分类管理
     ├── habits/               # Daily / Positive / Negative
-    └── settings/             # 更新、备份、日程导入导出
+    ├── settings/             # 更新、备份、日程导入导出、锁屏快捷记录
+    └── quickadd/             # 锁屏悬浮小窗（Activity + ViewModel）
 ```
 
 ## 数据流规则

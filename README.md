@@ -19,6 +19,11 @@ white-and-blue, rounded interface.
   categories from the event dialog.
 - **Event details** — an optional free-text location (`name@room`) and an
   optional "30 minutes before" reminder per event.
+- **Lock-screen quick add** — optional ongoing notification; tap **Add record**
+  on the lock screen to open a small card, pick a main/sub-label and save the
+  current time without unlocking. Requires notification permission plus
+  "Display over other apps" (used only to show the card; IDEM does not run a
+  floating bubble).
 - **Schedule import / export** — one-click import from the system calendar,
   or from `.ics` / `.json` files; export to `.ics` or `.json`; one-click clear.
   See [docs/SCHEDULE_FORMAT.md](docs/SCHEDULE_FORMAT.md) for the native JSON
