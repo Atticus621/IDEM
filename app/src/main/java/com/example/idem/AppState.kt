@@ -23,6 +23,7 @@ class AppState(val store: Store) {
     // ---------- persisted data ----------
     var mainLabels by mutableStateOf(store.loadMainLabels()); private set
     var subLabels by mutableStateOf(store.loadSubLabels()); private set
+    var weekMainLabels by mutableStateOf(store.loadWeekMainLabels()); private set
     var records by mutableStateOf(store.loadRecords()); private set
     var calendarEvents by mutableStateOf(store.loadCalendarEvents()); private set
     var dailyTasks by mutableStateOf(store.loadDailyTasks()); private set
@@ -37,8 +38,9 @@ class AppState(val store: Store) {
 
     var showSettings by mutableStateOf(false)
     var showRecordModal by mutableStateOf(false)
-    var calendarMode by mutableStateOf(false)
+    var showCalendarEventModal by mutableStateOf(false)
     var pendingCalendarStart: Long? by mutableStateOf(null)
+    var selectedWeekMain: Label? by mutableStateOf(null)
     var selectedMain: Label? by mutableStateOf(null)
     var selectedSub: Label? by mutableStateOf(null)
 
@@ -177,21 +179,24 @@ class AppState(val store: Store) {
 
     // ---------- records / calendar ----------
     fun openRecordModal() {
-        calendarMode = false
         pendingCalendarStart = null
         editingRecordId = null
         showRecordModal = true
     }
 
     fun openCalendarEventModal(startMillis: Long) {
-        calendarMode = true
         pendingCalendarStart = startMillis
-        selectedMain = null
-        selectedSub = null
-        showRecordModal = true
+        selectedWeekMain = weekMainLabels.firstOrNull()
+        showCalendarEventModal = true
     }
 
-    fun saveRecord(hourText: String, minuteText: String, durationMin: Int): String? {
+    fun closeCalendarEventModal() {
+        showCalendarEventModal = false
+        selectedWeekMain = null
+        pendingCalendarStart = null
+    }
+
+    fun saveRecord(hourText: String, minuteText: String): String? {
         val main = selectedMain ?: return "Please choose a main label first."
         // Never attach a sub-label that belongs to a different main label.
         val sub = selectedSub?.takeIf { it.parent == main.name }
@@ -206,9 +211,8 @@ class AppState(val store: Store) {
             if (h == null || m == null || h !in 0..23 || m !in 0..59) {
                 return "Invalid time: hour 00–23, minute 00–59."
             }
-            val base = if (calendarMode) (pendingCalendarStart ?: viewDateMillis) else viewDateMillis
             val c = Calendar.getInstance().apply {
-                timeInMillis = base
+                timeInMillis = viewDateMillis
                 set(Calendar.HOUR_OF_DAY, h)
                 set(Calendar.MINUTE, m)
                 set(Calendar.SECOND, 0)
@@ -218,39 +222,18 @@ class AppState(val store: Store) {
         } else {
             val now = System.currentTimeMillis()
             val viewingToday = Dates.isSameDay(viewDateMillis, now)
-            recDate = when {
-                calendarMode -> pendingCalendarStart ?: now
-                viewingToday -> now
-                else -> {
-                    val nowCal = Calendar.getInstance()
-                    Calendar.getInstance().apply {
-                        timeInMillis = viewDateMillis
-                        set(Calendar.HOUR_OF_DAY, nowCal.get(Calendar.HOUR_OF_DAY))
-                        set(Calendar.MINUTE, nowCal.get(Calendar.MINUTE))
-                        set(Calendar.SECOND, 0)
-                        set(Calendar.MILLISECOND, 0)
-                    }.timeInMillis
-                }
+            recDate = if (viewingToday) {
+                now
+            } else {
+                val nowCal = Calendar.getInstance()
+                Calendar.getInstance().apply {
+                    timeInMillis = viewDateMillis
+                    set(Calendar.HOUR_OF_DAY, nowCal.get(Calendar.HOUR_OF_DAY))
+                    set(Calendar.MINUTE, nowCal.get(Calendar.MINUTE))
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }.timeInMillis
             }
-        }
-
-        if (calendarMode) {
-            val duration = if (durationMin > 0) durationMin else 50
-            val ev = CalendarEvent(
-                id = genId(),
-                mainName = main.name,
-                mainColor = main.color,
-                subName = sub?.name ?: "",
-                subColor = sub?.color ?: "",
-                start = recDate,
-                end = recDate + duration * 60000L
-            )
-            calendarEvents = calendarEvents + ev
-            store.saveCalendarEvents(calendarEvents)
-            selectedMain = null
-            selectedSub = null
-            showRecordModal = false
-            return null
         }
 
         // Editing reuses the same modal; update instead of adding.
@@ -295,6 +278,63 @@ class AppState(val store: Store) {
         return null
     }
 
+    /**
+     * Creates a Week-calendar event from its category (week main label),
+     * name, and explicit start + end times. Returns an error or null on success.
+     */
+    fun saveCalendarEvent(
+        name: String,
+        startHourText: String,
+        startMinuteText: String,
+        endHourText: String,
+        endMinuteText: String
+    ): String? {
+        val main = selectedWeekMain ?: return "Please choose a category first."
+        val n = name.trim()
+        if (n.isEmpty()) return "Please enter a name."
+        val sh = startHourText.toIntOrNull()
+        val sm = startMinuteText.toIntOrNull()
+        val eh = endHourText.toIntOrNull()
+        val em = endMinuteText.toIntOrNull()
+        if (sh == null || sm == null || eh == null || em == null ||
+            sh !in 0..23 || sm !in 0..59 || eh !in 0..23 || em !in 0..59
+        ) {
+            return "Invalid time: hour 00–23, minute 00–59."
+        }
+        val dayStart = Dates.startOfDay(pendingCalendarStart ?: viewDateMillis)
+        val start = Calendar.getInstance().apply {
+            timeInMillis = dayStart
+            set(Calendar.HOUR_OF_DAY, sh)
+            set(Calendar.MINUTE, sm)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val end = Calendar.getInstance().apply {
+            timeInMillis = dayStart
+            set(Calendar.HOUR_OF_DAY, eh)
+            set(Calendar.MINUTE, em)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        if (end <= start) return "End time must be after start time."
+
+        val ev = CalendarEvent(
+            id = genId(),
+            mainName = main.name,
+            mainColor = main.color,
+            subName = n,
+            subColor = "",
+            start = start,
+            end = end
+        )
+        calendarEvents = calendarEvents + ev
+        store.saveCalendarEvents(calendarEvents)
+        selectedWeekMain = null
+        pendingCalendarStart = null
+        showCalendarEventModal = false
+        return null
+    }
+
     fun deleteRecord(id: String) {
         records = records.filterNot { it.id == id || (it.id.isEmpty() && it.timestamp.toString() == id) }
         store.saveRecords(records)
@@ -310,7 +350,6 @@ class AppState(val store: Store) {
     fun openEditRecord(id: String) {
         val rec = records.firstOrNull { it.id == id } ?: return
         editingRecordId = id
-        calendarMode = false
         pendingCalendarStart = null
         selectedMain = mainLabels.firstOrNull { it.name == rec.mainName }
             ?: Label(rec.mainName, rec.mainColor)
@@ -453,6 +492,7 @@ class AppState(val store: Store) {
     fun clearAll() {
         mainLabels = Defaults.mainLabels
         subLabels = Defaults.subLabels
+        weekMainLabels = Defaults.weekMainLabels
         records = emptyList()
         calendarEvents = emptyList()
         dailyTasks = emptyList()
@@ -469,6 +509,7 @@ class AppState(val store: Store) {
         o.put("appVersion", AppInfo.VERSION)
         o.put("mainLabels", store.labelsToJson(mainLabels))
         o.put("subLabels", store.labelsToJson(subLabels))
+        o.put("weekMainLabels", store.labelsToJson(weekMainLabels))
         o.put("records", store.recordsToJson(records))
         o.put("calendarEvents", store.eventsToJson(calendarEvents))
         o.put("dailyTasks", JSONObject().put("lastReset", Dates.todayStr()).put("tasks", store.tasksToJson(dailyTasks)))
@@ -494,6 +535,7 @@ class AppState(val store: Store) {
 
             val mainArr = data.optJSONArray("mainLabels")
             val subArr = data.optJSONArray("subLabels")
+            val weekMainArr = data.optJSONArray("weekMainLabels")
             val recsArr = data.optJSONArray("records")
             val eventsArr = data.optJSONArray("calendarEvents")
             val daily = data.opt("dailyTasks")
@@ -502,8 +544,10 @@ class AppState(val store: Store) {
 
             val m = store.parseLabels(mainArr)
             val s = store.parseLabels(subArr)
+            val wm = store.parseLabels(weekMainArr)
             mainLabels = m.ifEmpty { Defaults.mainLabels }
             subLabels = s.ifEmpty { Defaults.subLabels }
+            weekMainLabels = wm.ifEmpty { Defaults.weekMainLabels }
             records = store.parseRecords(recsArr)
             calendarEvents = store.parseEvents(eventsArr)
 
@@ -520,6 +564,7 @@ class AppState(val store: Store) {
 
             store.saveMainLabels(mainLabels)
             store.saveSubLabels(subLabels)
+            store.saveWeekMainLabels(weekMainLabels)
             store.saveRecords(records)
             store.saveCalendarEvents(calendarEvents)
             store.saveDailyTasks(dailyTasks)

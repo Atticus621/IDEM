@@ -4,6 +4,14 @@ All notable changes to **24h Time Blocks** are documented here.
 The app follows [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 The persisted/backup data format has its own integer `SCHEMA_VERSION`.
 
+## [0.2.0] — 2026-12-05
+
+### Added
+- Week calendar gets its own label set (考试 / 竞赛 / 课程 / 实验); events show
+  only their name and are coloured by the chosen category.
+- Events are created with an explicit start + end time (no duration); the start
+  defaults to the tapped cell's start time.
+
 ## [0.1.1] — 2026-12-05
 
 ### Fixed

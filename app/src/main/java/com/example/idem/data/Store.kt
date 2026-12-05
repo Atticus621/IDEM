@@ -272,6 +272,9 @@ class Store(context: Context) {
     fun loadSubLabels(): List<Label> = loadLabels("subLabelList", Defaults.subLabels)
     fun saveSubLabels(list: List<Label>) = put("subLabelList", labelsToJson(list).toString())
 
+    fun loadWeekMainLabels(): List<Label> = loadLabels("weekMainLabelList", Defaults.weekMainLabels)
+    fun saveWeekMainLabels(list: List<Label>) = put("weekMainLabelList", labelsToJson(list).toString())
+
     private fun loadLabels(key: String, fallback: List<Label>): List<Label> {
         val raw = get(key) ?: return fallback
         return try {

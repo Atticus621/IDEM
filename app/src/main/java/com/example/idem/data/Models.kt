@@ -50,7 +50,7 @@ data class NegativeBehavior(
 /** App + persisted-data version metadata. */
 object AppInfo {
     /** Human-facing app version, kept in sync with build.gradle.kts. */
-    const val VERSION = "0.1.1"
+    const val VERSION = "0.2.0"
 
     /**
      * Current persisted/backup data schema.
@@ -100,5 +100,16 @@ object Defaults {
         Label("Cardio", "#22c55e", "Exercise"),
         Label("Break", "#c4b5fd", "Rest"),
         Label("Walk", "#c4b5fd", "Rest")
+    )
+
+    /**
+     * Independent label set for the Week calendar. The category (main label)
+     * only sets the colour; the event's own name is what gets shown.
+     */
+    val weekMainLabels = listOf(
+        Label("考试", "#ef4444"),
+        Label("竞赛", "#f97316"),
+        Label("课程", "#3b82f6"),
+        Label("实验", "#22c55e")
     )
 }

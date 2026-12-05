@@ -204,7 +204,7 @@ private fun CalendarCell(
                         .padding(horizontal = 3.dp, vertical = 1.dp)
                 ) {
                     Text(
-                        if (ev.subName.isNotEmpty()) "${ev.mainName} · ${ev.subName}" else ev.mainName,
+                        ev.subName.ifEmpty { ev.mainName },
                         color = Color.White,
                         fontSize = 8.sp,
                         maxLines = 1,

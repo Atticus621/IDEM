@@ -60,36 +60,22 @@ import kotlinx.coroutines.withContext
 fun RecordDialog(state: AppState) {
     var hourText by remember { mutableStateOf("") }
     var minuteText by remember { mutableStateOf("") }
-    var duration by remember { mutableStateOf(50) }
 
     val isEditing = state.editingRecordId != null
 
     LaunchedEffect(Unit) {
-        if (state.calendarMode) {
-            val s = state.pendingCalendarStart
-            if (s != null) {
-                val c = Calendar.getInstance().apply { timeInMillis = s }
-                hourText = Dates.pad2(c.get(Calendar.HOUR_OF_DAY))
-                minuteText = Dates.pad2(c.get(Calendar.MINUTE))
-            }
-        } else {
-            // Editing: default the time to the record's own time, not now.
-            val rec = state.editingRecord()
-            if (rec != null) {
-                val c = Calendar.getInstance().apply { timeInMillis = rec.timestamp }
-                hourText = Dates.pad2(c.get(Calendar.HOUR_OF_DAY))
-                minuteText = Dates.pad2(c.get(Calendar.MINUTE))
-            }
+        // Editing: default the time to the record's own time, not now.
+        val rec = state.editingRecord()
+        if (rec != null) {
+            val c = Calendar.getInstance().apply { timeInMillis = rec.timestamp }
+            hourText = Dates.pad2(c.get(Calendar.HOUR_OF_DAY))
+            minuteText = Dates.pad2(c.get(Calendar.MINUTE))
         }
     }
 
     Modal(onDismiss = { state.closeRecordModal() }) {
         Text(
-            when {
-                state.calendarMode -> "📅 Add Calendar Event"
-                isEditing -> "✏️ Edit Record"
-                else -> "📌 Add Record"
-            },
+            if (isEditing) "✏️ Edit Record" else "📌 Add Record",
             color = Ui.TextHi,
             fontSize = 19.sp,
             fontWeight = FontWeight.Bold
@@ -136,28 +122,9 @@ fun RecordDialog(state: AppState) {
             modifier = Modifier.padding(top = 4.dp)
         )
 
-        if (state.calendarMode) {
-            Spacer(Modifier.height(14.dp))
-            Text("Duration", color = Ui.TextMid, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-            Spacer(Modifier.height(6.dp))
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                listOf(
-                    30 to "30m", 50 to "50m", 60 to "1h",
-                    90 to "1.5h", 120 to "2h", 180 to "3h"
-                ).forEach { (v, label) ->
-                    DurationChip(label, duration == v) { duration = v }
-                }
-            }
-        }
-
         Spacer(Modifier.height(14.dp))
         Text(
-            if (state.calendarMode) "Event start time"
-            else if (isEditing) "Record time"
-            else "Record time (leave blank to use now)",
+            if (isEditing) "Record time" else "Record time (leave blank to use now)",
             color = Ui.TextMid,
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium
@@ -192,7 +159,7 @@ fun RecordDialog(state: AppState) {
             AppButton(
                 "Save",
                 onClick = {
-                    val err = state.saveRecord(hourText, minuteText, duration)
+                    val err = state.saveRecord(hourText, minuteText)
                     if (err != null) state.alert(err)
                 },
                 container = Ui.Primary,
@@ -211,18 +178,133 @@ fun RecordDialog(state: AppState) {
     }
 }
 
+// ---------------- Week calendar event ----------------
+
 @Composable
-private fun DurationChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    Box(
+fun CalendarEventDialog(state: AppState) {
+    val startBase = state.pendingCalendarStart ?: System.currentTimeMillis()
+    val startCal = Calendar.getInstance().apply { timeInMillis = startBase }
+    var name by remember { mutableStateOf("") }
+    var startHour by remember { mutableStateOf(Dates.pad2(startCal.get(Calendar.HOUR_OF_DAY))) }
+    var startMinute by remember { mutableStateOf(Dates.pad2(startCal.get(Calendar.MINUTE))) }
+    val endCal = Calendar.getInstance().apply { timeInMillis = startBase + 60 * 60 * 1000L }
+    var endHour by remember { mutableStateOf(Dates.pad2(endCal.get(Calendar.HOUR_OF_DAY))) }
+    var endMinute by remember { mutableStateOf(Dates.pad2(endCal.get(Calendar.MINUTE))) }
+
+    Modal(onDismiss = { state.closeCalendarEventModal() }) {
+        Text("📅 Add Event", color = Ui.TextHi, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(18.dp))
+
+        Text("Category", color = Ui.TextMid, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(6.dp))
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            state.weekMainLabels.forEach { label ->
+                WeekLabelChip(label, label.name == state.selectedWeekMain?.name) {
+                    state.selectedWeekMain = label
+                }
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
+        Text("Name", color = Ui.TextMid, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(6.dp))
+        AppTextField(name, { name = it }, Modifier.fillMaxWidth(), placeholder = "e.g. 数学期中考试")
+
+        Spacer(Modifier.height(14.dp))
+        Text("Start time", color = Ui.TextMid, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            AppTextField(
+                startHour,
+                { startHour = it.filter { c -> c.isDigit() }.take(2) },
+                Modifier.width(72.dp),
+                placeholder = "HH",
+                keyboardType = KeyboardType.Number
+            )
+            Text(":", color = Ui.TextMid, fontSize = 16.sp, modifier = Modifier.padding(horizontal = 8.dp))
+            AppTextField(
+                startMinute,
+                { startMinute = it.filter { c -> c.isDigit() }.take(2) },
+                Modifier.width(72.dp),
+                placeholder = "MM",
+                keyboardType = KeyboardType.Number
+            )
+        }
+
+        Spacer(Modifier.height(14.dp))
+        Text("End time", color = Ui.TextMid, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            AppTextField(
+                endHour,
+                { endHour = it.filter { c -> c.isDigit() }.take(2) },
+                Modifier.width(72.dp),
+                placeholder = "HH",
+                keyboardType = KeyboardType.Number
+            )
+            Text(":", color = Ui.TextMid, fontSize = 16.sp, modifier = Modifier.padding(horizontal = 8.dp))
+            AppTextField(
+                endMinute,
+                { endMinute = it.filter { c -> c.isDigit() }.take(2) },
+                Modifier.width(72.dp),
+                placeholder = "MM",
+                keyboardType = KeyboardType.Number
+            )
+        }
+        Text(
+            "Use two digits, e.g. 08:05. Hour 00–23, minute 00–59.",
+            color = Ui.TextLow,
+            fontSize = 11.sp,
+            modifier = Modifier.padding(top = 5.dp)
+        )
+
+        Spacer(Modifier.height(22.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            AppButton(
+                "Save",
+                onClick = {
+                    val err = state.saveCalendarEvent(name, startHour, startMinute, endHour, endMinute)
+                    if (err != null) state.alert(err)
+                },
+                container = Ui.Primary,
+                modifier = Modifier.weight(1f),
+                textSize = 15,
+                bold = true
+            )
+            AppButton(
+                "Cancel",
+                onClick = { state.closeCalendarEventModal() },
+                container = Ui.Btn,
+                modifier = Modifier.weight(1f),
+                textSize = 15
+            )
+        }
+    }
+}
+
+@Composable
+private fun WeekLabelChip(label: Label, selected: Boolean, onClick: () -> Unit) {
+    Row(
         Modifier
             .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) Ui.Primary else Ui.Btn)
+            .background(if (selected) Ui.PrimarySoft else Ui.Btn)
             .clickable { onClick() }
-            .padding(horizontal = 13.dp, vertical = 8.dp)
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
+        Box(
+            Modifier
+                .size(10.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(Ui.parse(label.color))
+        )
+        Spacer(Modifier.width(6.dp))
         Text(
-            label,
-            color = if (selected) Color.White else Ui.TextMid,
+            label.name,
+            color = if (selected) Ui.Primary else Ui.TextMid,
             fontSize = 13.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
         )
