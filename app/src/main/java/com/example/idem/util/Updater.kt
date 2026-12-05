@@ -65,16 +65,37 @@ object Updater {
         return false
     }
 
-    /** Downloads [url] into [target]. Returns true on success. */
-    fun downloadApk(url: String, target: File): Boolean {
+    /**
+     * Downloads [url] into [target], reporting percentage via [onProgress].
+     * Returns true on success.
+     */
+    fun downloadApk(url: String, target: File, onProgress: (Int) -> Unit = {}): Boolean {
         val conn = URL(url).openConnection() as HttpURLConnection
         return try {
             conn.connectTimeout = 15_000
             conn.readTimeout = 60_000
             conn.setRequestProperty("User-Agent", "IDEM-updater")
             if (conn.responseCode !in 200..299) return false
+            val total = conn.contentLengthLong
+            var read = 0L
+            var lastPct = -1
             conn.inputStream.use { input ->
-                FileOutputStream(target).use { output -> input.copyTo(output) }
+                FileOutputStream(target).use { output ->
+                    val buf = ByteArray(8192)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        output.write(buf, 0, n)
+                        read += n
+                        if (total > 0) {
+                            val pct = ((read * 100) / total).toInt()
+                            if (pct != lastPct) {
+                                lastPct = pct
+                                onProgress(pct)
+                            }
+                        }
+                    }
+                }
             }
             true
         } catch (e: Exception) {

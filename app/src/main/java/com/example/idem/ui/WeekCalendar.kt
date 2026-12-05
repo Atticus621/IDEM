@@ -256,14 +256,26 @@ private fun DayEventsColumn(
                     .padding(horizontal = 3.dp, vertical = 2.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    ev.subName.ifEmpty { ev.mainName },
-                    color = Color.White,
-                    fontSize = 9.sp,
-                    textAlign = TextAlign.Center,
-                    maxLines = 10,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        ev.subName.ifEmpty { ev.mainName },
+                        color = Color.White,
+                        fontSize = 9.sp,
+                        textAlign = TextAlign.Center,
+                        maxLines = 10,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (ev.location.isNotEmpty()) {
+                        Text(
+                            "@${ev.location}",
+                            color = Color.White.copy(alpha = 0.9f),
+                            fontSize = 7.sp,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
                 if (overlapping.isNotEmpty()) {
                     Box(
                         Modifier

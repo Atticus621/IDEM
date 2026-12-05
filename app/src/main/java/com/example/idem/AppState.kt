@@ -14,6 +14,7 @@ import com.example.idem.data.PositiveTask
 import com.example.idem.data.Store
 import com.example.idem.data.TimeRecord
 import com.example.idem.util.Dates
+import com.example.idem.util.ReminderScheduler
 import com.example.idem.util.Schedule
 import org.json.JSONArray
 import org.json.JSONObject
@@ -55,6 +56,7 @@ class AppState(val store: Store) {
     var editingEventId by mutableStateOf<String?>(null)
     var showEventPicker by mutableStateOf(false)
     var pickerEvents by mutableStateOf<List<CalendarEvent>>(emptyList())
+    var showWeekCategoryDialog by mutableStateOf(false)
 
     var confirmMessage by mutableStateOf<String?>(null)
     var confirmAction by mutableStateOf<(() -> Unit)?>(null)
@@ -317,11 +319,14 @@ class AppState(val store: Store) {
         startHourText: String,
         startMinuteText: String,
         endHourText: String,
-        endMinuteText: String
+        endMinuteText: String,
+        location: String,
+        remind: Boolean
     ): String? {
         val main = selectedWeekMain ?: return "Please choose a category first."
         val n = name.trim()
         if (n.isEmpty()) return "Please enter a name."
+        val loc = location.trim()
         val sh = startHourText.toIntOrNull()
         val sm = startMinuteText.toIntOrNull()
         val eh = endHourText.toIntOrNull()
@@ -349,8 +354,8 @@ class AppState(val store: Store) {
         if (end <= start) return "End time must be after start time."
 
         val editId = editingEventId
-        if (editId != null) {
-            calendarEvents = calendarEvents.map {
+        val updated = if (editId != null) {
+            calendarEvents.map {
                 if (it.id == editId) {
                     it.copy(
                         mainName = main.name,
@@ -358,24 +363,31 @@ class AppState(val store: Store) {
                         subName = n,
                         subColor = "",
                         start = start,
-                        end = end
+                        end = end,
+                        location = loc,
+                        remind = remind
                     )
                 } else {
                     it
                 }
             }
         } else {
-            calendarEvents = calendarEvents + CalendarEvent(
+            calendarEvents + CalendarEvent(
                 id = genId(),
                 mainName = main.name,
                 mainColor = main.color,
                 subName = n,
                 subColor = "",
                 start = start,
-                end = end
+                end = end,
+                location = loc,
+                remind = remind
             )
         }
+        calendarEvents = updated
         store.saveCalendarEvents(calendarEvents)
+        val saved = updated.firstOrNull { it.id == editId } ?: updated.last()
+        ReminderScheduler.schedule(store.context, saved)
         selectedWeekMain = null
         pendingCalendarStart = null
         editingEventId = null
@@ -424,6 +436,7 @@ class AppState(val store: Store) {
     fun deleteCalendarEvent(id: String) {
         calendarEvents = calendarEvents.filterNot { it.id == id }
         store.saveCalendarEvents(calendarEvents)
+        ReminderScheduler.cancel(store.context, id)
     }
 
     // ---------- schedule import / export / clear ----------
@@ -472,6 +485,7 @@ class AppState(val store: Store) {
     }
 
     fun clearSchedule() {
+        calendarEvents.forEach { ReminderScheduler.cancel(store.context, it.id) }
         calendarEvents = emptyList()
         store.saveCalendarEvents(calendarEvents)
     }
@@ -487,8 +501,55 @@ class AppState(val store: Store) {
             subName = imp.name,
             subColor = "",
             start = imp.start,
-            end = imp.end
+            end = imp.end,
+            location = imp.location
         )
+    }
+
+    // ---------- week categories ----------
+    fun addWeekCategory(name: String, color: String): String? {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return "Name can't be empty."
+        if (weekMainLabels.any { it.name.trim().lowercase() == trimmed.lowercase() }) return "That name already exists."
+        weekMainLabels = weekMainLabels + Label(trimmed, color)
+        store.saveWeekMainLabels(weekMainLabels)
+        return null
+    }
+
+    fun renameWeekCategory(index: Int, newName: String): String? {
+        val trimmed = newName.trim()
+        if (trimmed.isEmpty()) return "Name can't be empty."
+        val list = weekMainLabels.toMutableList()
+        if (index !in list.indices) return null
+        val old = list[index]
+        if (list.filterIndexed { i, _ -> i != index }.any { it.name.trim().lowercase() == trimmed.lowercase() }) {
+            return "That name already exists."
+        }
+        list[index] = old.copy(name = trimmed)
+        weekMainLabels = list
+        store.saveWeekMainLabels(weekMainLabels)
+        if (selectedWeekMain?.name == old.name) selectedWeekMain = selectedWeekMain?.copy(name = trimmed)
+        return null
+    }
+
+    fun setWeekCategoryColor(index: Int, color: String) {
+        val list = weekMainLabels.toMutableList()
+        if (index !in list.indices) return
+        val old = list[index]
+        list[index] = old.copy(color = color)
+        weekMainLabels = list
+        store.saveWeekMainLabels(weekMainLabels)
+        if (selectedWeekMain?.name == old.name) selectedWeekMain = selectedWeekMain?.copy(color = color)
+    }
+
+    fun deleteWeekCategory(index: Int) {
+        val list = weekMainLabels.toMutableList()
+        if (index !in list.indices) return
+        val removed = list[index]
+        list.removeAt(index)
+        weekMainLabels = list
+        store.saveWeekMainLabels(weekMainLabels)
+        if (selectedWeekMain?.name == removed.name) selectedWeekMain = null
     }
 
     fun changeWeek(offset: Int) {
@@ -603,6 +664,7 @@ class AppState(val store: Store) {
 
     // ---------- settings ----------
     fun clearAll() {
+        calendarEvents.forEach { ReminderScheduler.cancel(store.context, it.id) }
         mainLabels = Defaults.mainLabels
         subLabels = Defaults.subLabels
         weekMainLabels = Defaults.weekMainLabels

@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -190,16 +191,23 @@ fun RecordDialog(state: AppState) {
 fun CalendarEventDialog(state: AppState) {
     val editing = state.editingCalendarEvent()
     val isEditing = editing != null
+    val context = LocalContext.current
 
     val startBase = state.pendingCalendarStart ?: editing?.start ?: System.currentTimeMillis()
     val endBase = editing?.end ?: (startBase + 60 * 60 * 1000L)
     val startCal = Calendar.getInstance().apply { timeInMillis = startBase }
     val endCal = Calendar.getInstance().apply { timeInMillis = endBase }
     var name by remember { mutableStateOf(editing?.subName ?: "") }
+    var location by remember { mutableStateOf(editing?.location ?: "") }
+    var remind by remember { mutableStateOf(editing?.remind ?: false) }
     var startHour by remember { mutableStateOf(Dates.pad2(startCal.get(Calendar.HOUR_OF_DAY))) }
     var startMinute by remember { mutableStateOf(Dates.pad2(startCal.get(Calendar.MINUTE))) }
     var endHour by remember { mutableStateOf(Dates.pad2(endCal.get(Calendar.HOUR_OF_DAY))) }
     var endMinute by remember { mutableStateOf(Dates.pad2(endCal.get(Calendar.MINUTE))) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { /* ignored; toggle still applies, notification just won't show if denied */ }
 
     Modal(onDismiss = { state.closeCalendarEventModal() }) {
         Text(if (isEditing) "✏️ Edit Event" else "📅 Add Event", color = Ui.TextHi, fontSize = 19.sp, fontWeight = FontWeight.Bold)
@@ -217,11 +225,22 @@ fun CalendarEventDialog(state: AppState) {
                 }
             }
         }
+        Text(
+            "＋ 管理分类",
+            Modifier.clickable { state.showWeekCategoryDialog = true }.padding(top = 4.dp),
+            color = Ui.Primary,
+            fontSize = 12.sp
+        )
 
         Spacer(Modifier.height(14.dp))
         Text("Name", color = Ui.TextMid, fontSize = 13.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(6.dp))
         AppTextField(name, { name = it }, Modifier.fillMaxWidth(), placeholder = "e.g. 数学期中考试")
+
+        Spacer(Modifier.height(14.dp))
+        Text("Location (optional)", color = Ui.TextMid, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(6.dp))
+        AppTextField(location, { location = it }, Modifier.fillMaxWidth(), placeholder = "@综合一号教学楼354")
 
         Spacer(Modifier.height(14.dp))
         Text("Start time", color = Ui.TextMid, fontSize = 13.sp, fontWeight = FontWeight.Medium)
@@ -271,6 +290,23 @@ fun CalendarEventDialog(state: AppState) {
             modifier = Modifier.padding(top = 5.dp)
         )
 
+        Spacer(Modifier.height(14.dp))
+        Row(
+            Modifier.fillMaxWidth().clickable {
+                if (!remind && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+                remind = !remind
+            },
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(if (remind) "🔔" else "🔕", fontSize = 16.sp)
+            Spacer(Modifier.width(8.dp))
+            Text("开始前 30 分钟提醒", color = if (remind) Ui.Primary else Ui.TextMid, fontSize = 13.sp)
+        }
+
         if (isEditing) {
             Spacer(Modifier.height(14.dp))
             AppButton(
@@ -292,7 +328,7 @@ fun CalendarEventDialog(state: AppState) {
             AppButton(
                 "Save",
                 onClick = {
-                    val err = state.saveCalendarEvent(name, startHour, startMinute, endHour, endMinute)
+                    val err = state.saveCalendarEvent(name, startHour, startMinute, endHour, endMinute, location, remind)
                     if (err != null) state.alert(err)
                 },
                 container = Ui.Primary,
@@ -390,6 +426,119 @@ fun EventPickerDialog(state: AppState) {
 
         Spacer(Modifier.height(14.dp))
         AppButton("Close", onClick = { state.closeEventPicker() }, container = Ui.Btn, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+fun WeekCategoryDialog(state: AppState) {
+    var newName by remember { mutableStateOf("") }
+    var newColor by remember { mutableStateOf("#60a5fa") }
+    var showNewPalette by remember { mutableStateOf(false) }
+
+    Modal(onDismiss = { state.showWeekCategoryDialog = false }) {
+        Text("Manage Categories", color = Ui.TextHi, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "Add, rename, recolor or delete week categories.",
+            color = Ui.TextLow,
+            fontSize = 12.sp
+        )
+        Spacer(Modifier.height(10.dp))
+
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(max = 300.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            state.weekMainLabels.forEachIndexed { idx, label ->
+                WeekCategoryRow(label, idx, state)
+            }
+
+            Spacer(Modifier.height(6.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                AppTextField(newName, { newName = it }, Modifier.weight(1f), placeholder = "New category name")
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(Ui.parse(newColor))
+                        .clickable { showNewPalette = !showNewPalette }
+                )
+                Spacer(Modifier.width(8.dp))
+                AppButton("＋ Add", onClick = {
+                    val err = state.addWeekCategory(newName, newColor)
+                    if (err != null) state.alert(err) else newName = ""
+                }, container = Ui.Green, textSize = 13)
+            }
+            if (showNewPalette) {
+                Spacer(Modifier.height(8.dp))
+                PaletteGrid(newColor) { hex -> newColor = hex }
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+        AppButton("Close", onClick = { state.showWeekCategoryDialog = false }, container = Ui.Btn, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+private fun WeekCategoryRow(label: Label, idx: Int, state: AppState) {
+    var showPalette by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
+    var editText by remember { mutableStateOf(label.name) }
+
+    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(Ui.parse(label.color))
+                    .clickable { showPalette = !showPalette }
+            )
+            Spacer(Modifier.width(10.dp))
+
+            if (editing) {
+                AppTextField(editText, { editText = it }, Modifier.weight(1f))
+                Text(
+                    "✓",
+                    Modifier
+                        .clickable {
+                            val err = state.renameWeekCategory(idx, editText)
+                            if (err != null) state.alert(err) else editing = false
+                        }
+                        .padding(start = 8.dp),
+                    color = Ui.Green,
+                    fontSize = 18.sp
+                )
+            } else {
+                Text(label.name, Modifier.weight(1f), color = Ui.TextHi, fontSize = 14.sp)
+                Text(
+                    "✎",
+                    Modifier.clickable { editing = true; editText = label.name }.padding(start = 8.dp),
+                    color = Ui.TextMid,
+                    fontSize = 16.sp
+                )
+            }
+
+            Spacer(Modifier.width(8.dp))
+            Text(
+                "✕",
+                Modifier.clickable {
+                    state.askConfirm("Delete the category \"${label.name}\"?") {
+                        state.deleteWeekCategory(idx)
+                    }
+                },
+                color = Ui.Red,
+                fontSize = 16.sp
+            )
+        }
+        if (showPalette) {
+            Spacer(Modifier.height(8.dp))
+            PaletteGrid(label.color) { hex -> state.setWeekCategoryColor(idx, hex) }
+        }
     }
 }
 
@@ -617,10 +766,12 @@ fun SettingsPanel(state: AppState) {
                         release.apkUrl == null -> state.alert("Latest version ${release.version} has no APK to download yet.")
                         !Updater.isNewer(release.version, AppInfo.VERSION) -> state.alert("You're up to date (v${AppInfo.VERSION}).")
                         else -> state.askConfirm("New version ${release.version} is available (current ${AppInfo.VERSION}). Download and install?") {
-                            busy = "Downloading…"
                             scope.launch {
                                 val file = File(context.cacheDir, "update.apk")
-                                val ok = withContext(Dispatchers.IO) { Updater.downloadApk(release.apkUrl, file) }
+                                busy = "Downloading… 0%"
+                                val ok = withContext(Dispatchers.IO) {
+                                    Updater.downloadApk(release.apkUrl, file) { pct -> busy = "Downloading… $pct%" }
+                                }
                                 busy = null
                                 if (ok) Updater.install(context, file) else state.alert("Download failed. Please try again.")
                             }

@@ -23,7 +23,9 @@ data class CalendarEvent(
     val subName: String,
     val subColor: String,
     val start: Long,
-    val end: Long
+    val end: Long,
+    val location: String = "",
+    val remind: Boolean = false
 )
 
 data class DailyTask(
@@ -50,7 +52,7 @@ data class NegativeBehavior(
 /** App + persisted-data version metadata. */
 object AppInfo {
     /** Human-facing app version, kept in sync with build.gradle.kts. */
-    const val VERSION = "0.3.6"
+    const val VERSION = "0.4.0"
 
     /**
      * Current persisted/backup data schema.

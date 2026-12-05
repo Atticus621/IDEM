@@ -20,7 +20,8 @@ object Schedule {
         val category: String,
         val color: String,
         val start: Long,
-        val end: Long
+        val end: Long,
+        val location: String = ""
     )
 
     // ---------- ICS export ----------
@@ -38,6 +39,7 @@ object Schedule {
             sb.append("DTEND:${utc(ev.end)}\r\n")
             sb.append("SUMMARY:${icsEscape(title)}\r\n")
             if (ev.mainName.isNotEmpty()) sb.append("CATEGORIES:${icsEscape(ev.mainName)}\r\n")
+            if (ev.location.isNotEmpty()) sb.append("LOCATION:${icsEscape(ev.location)}\r\n")
             sb.append("END:VEVENT\r\n")
         }
         sb.append("END:VCALENDAR\r\n")
@@ -71,6 +73,7 @@ object Schedule {
         var end: Long? = null
         var summary = ""
         var categories = ""
+        var location = ""
 
         for (raw in lines) {
             val idx = raw.indexOf(':')
@@ -81,20 +84,21 @@ object Schedule {
             when {
                 key == "BEGIN" && value.trim().uppercase(Locale.US) == "VEVENT" -> {
                     inEvent = true
-                    start = null; end = null; summary = ""; categories = ""
+                    start = null; end = null; summary = ""; categories = ""; location = ""
                 }
                 key == "END" && value.trim().uppercase(Locale.US) == "VEVENT" -> {
                     inEvent = false
                     val s = start
                     if (s != null && s > 0 && summary.isNotEmpty()) {
                         val e = end ?: (s + 3600000L)
-                        if (e > s) result.add(Imported(summary, categories, "", s, e))
+                        if (e > s) result.add(Imported(summary, categories, "", s, e, location))
                     }
                 }
                 inEvent && key == "DTSTART" -> start = parseIcsDate(value)
                 inEvent && key == "DTEND" -> end = parseIcsDate(value)
                 inEvent && key == "SUMMARY" -> summary = value.trim()
                 inEvent && key == "CATEGORIES" -> categories = value.trim()
+                inEvent && key == "LOCATION" -> location = value.trim()
             }
         }
         return result
@@ -140,7 +144,8 @@ object Schedule {
         val projection = arrayOf(
             CalendarContract.Instances.TITLE,
             CalendarContract.Instances.BEGIN,
-            CalendarContract.Instances.END
+            CalendarContract.Instances.END,
+            CalendarContract.Instances.EVENT_LOCATION
         )
         val uri = CalendarContract.Instances.CONTENT_URI.buildUpon()
             .appendPath(fromMillis.toString())
@@ -151,13 +156,15 @@ object Schedule {
                 val titleIdx = cursor.getColumnIndex(CalendarContract.Instances.TITLE)
                 val beginIdx = cursor.getColumnIndex(CalendarContract.Instances.BEGIN)
                 val endIdx = cursor.getColumnIndex(CalendarContract.Instances.END)
+                val locIdx = cursor.getColumnIndex(CalendarContract.Instances.EVENT_LOCATION)
                 if (titleIdx < 0 || beginIdx < 0 || endIdx < 0) return@use
                 while (cursor.moveToNext()) {
                     val title = cursor.getString(titleIdx) ?: ""
                     val begin = cursor.getLong(beginIdx)
                     val end = cursor.getLong(endIdx)
+                    val location = if (locIdx >= 0) cursor.getString(locIdx) ?: "" else ""
                     if (title.isBlank() || end <= begin) continue
-                    result.add(Imported(title, "", "", begin, end))
+                    result.add(Imported(title, "", "", begin, end, location))
                 }
             }
         } catch (e: Exception) {

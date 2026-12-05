@@ -118,6 +118,7 @@ fun App(state: AppState) {
     if (state.showRecordModal) RecordDialog(state)
     if (state.showCalendarEventModal) CalendarEventDialog(state)
     if (state.showEventPicker) EventPickerDialog(state)
+    if (state.showWeekCategoryDialog) WeekCategoryDialog(state)
     if (state.showLabelPicker) LabelPickerDialog(state)
 }
 

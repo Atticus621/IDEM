@@ -4,6 +4,14 @@ All notable changes to **24h Time Blocks** are documented here.
 The app follows [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 The persisted/backup data format has its own integer `SCHEMA_VERSION`.
 
+## [0.4.0] — 2026-12-05
+
+### Added
+- Update download progress percentage in Settings.
+- Event location field (name@location), optional and free-text.
+- Optional "30 minutes before" notification reminder per event.
+- Week category management: add / rename / recolor / delete categories.
+
 ## [0.3.6] — 2026-12-05
 
 ### Changed

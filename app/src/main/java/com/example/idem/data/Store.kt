@@ -5,7 +5,7 @@ import com.example.idem.util.Dates
 import org.json.JSONArray
 import org.json.JSONObject
 
-class Store(context: Context) {
+class Store(val context: Context) {
     private val prefs = context.getSharedPreferences("time_block_store", Context.MODE_PRIVATE)
 
     init {
@@ -84,6 +84,8 @@ class Store(context: Context) {
                     .put("subColor", it.subColor)
                     .put("start", it.start)
                     .put("end", it.end)
+                    .put("location", it.location)
+                    .put("remind", it.remind)
             )
         }
         return arr
@@ -184,7 +186,9 @@ class Store(context: Context) {
                         subName = o.optString("subName"),
                         subColor = o.optString("subColor"),
                         start = start,
-                        end = end
+                        end = end,
+                        location = o.optString("location"),
+                        remind = o.optBoolean("remind", false)
                     )
                 )
             }
