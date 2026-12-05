@@ -23,7 +23,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -186,7 +190,17 @@ private fun CalendarCell(
             .width(width)
             .height(height)
             .background(Color.White)
-            .border(0.5.dp, Color(0xFFEEF2F7))
+            .drawBehind {
+                // Draw the grid line behind the event chips so a multi-cell
+                // event renders as one seamless block.
+                val stroke = 0.5.dp.toPx()
+                drawRect(
+                    color = Color(0xFFEEF2F7),
+                    topLeft = Offset(stroke / 2f, stroke / 2f),
+                    size = Size(size.width - stroke, size.height - stroke),
+                    style = Stroke(width = stroke)
+                )
+            }
             .clickable { onAdd() }
     ) {
         if (events.isNotEmpty()) {
@@ -222,13 +236,16 @@ private fun CalendarCell(
                             }
                             .padding(horizontal = 3.dp, vertical = 1.dp)
                     ) {
-                        Text(
-                            ev.subName.ifEmpty { ev.mainName },
-                            color = Color.White,
-                            fontSize = 8.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        // Show the name once, in the event's top cell.
+                        if (roundTop) {
+                            Text(
+                                ev.subName.ifEmpty { ev.mainName },
+                                color = Color.White,
+                                fontSize = 8.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
                 if (events.size > 1) {
