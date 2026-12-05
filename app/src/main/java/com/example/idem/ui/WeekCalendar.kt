@@ -190,22 +190,32 @@ private fun CalendarCell(
             .clickable { onAdd() }
     ) {
         if (events.isNotEmpty()) {
-            Box(Modifier.fillMaxSize().padding(1.dp)) {
+            Box(Modifier.fillMaxSize().padding(horizontal = 1.dp)) {
                 // Drawn in list order: later-imported events render on top.
-                val innerH = (height - 2.dp).coerceAtLeast(0.dp)
                 events.forEach { ev ->
                     val overlapStart = maxOf(ev.start, cellStart)
                     val overlapEnd = minOf(ev.end, cellEnd)
                     val topFrac = (overlapStart - cellStart).toFloat() / 3600000f
                     val durFrac = (overlapEnd - overlapStart).toFloat() / 3600000f
-                    val topOff = innerH * topFrac
-                    val chipH = (innerH * durFrac).coerceAtLeast(8.dp)
+                    val topOff = height * topFrac
+                    val chipH = (height * durFrac).coerceAtLeast(8.dp)
+                    // Round only the outer corners so a multi-cell event reads
+                    // as one continuous block with no seam at hour boundaries.
+                    val roundTop = ev.start >= cellStart
+                    val roundBottom = ev.end <= cellEnd
+                    val r = 6.dp
+                    val shape = RoundedCornerShape(
+                        topStart = if (roundTop) r else 0.dp,
+                        topEnd = if (roundTop) r else 0.dp,
+                        bottomEnd = if (roundBottom) r else 0.dp,
+                        bottomStart = if (roundBottom) r else 0.dp
+                    )
                     Box(
                         Modifier
                             .fillMaxWidth()
                             .offset(y = topOff)
                             .height(chipH)
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(shape)
                             .background(Ui.parse(ev.mainColor))
                             .clickable {
                                 if (events.size > 1) onSelect(events) else onEdit(ev)

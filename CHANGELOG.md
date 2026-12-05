@@ -4,6 +4,12 @@ All notable changes to **24h Time Blocks** are documented here.
 The app follows [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 The persisted/backup data format has its own integer `SCHEMA_VERSION`.
 
+## [0.3.4] — 2026-12-05
+
+### Fixed
+- Multi-hour week events now render as one continuous rounded block with no
+  seam at hour boundaries (only the outer corners are rounded).
+
 ## [0.3.3] — 2026-12-05
 
 ### Changed
