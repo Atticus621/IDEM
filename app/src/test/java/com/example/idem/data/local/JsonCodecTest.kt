@@ -38,6 +38,34 @@ class JsonCodecTest {
             .toString()
         val tasks = HabitCodec.parseDaily(raw)!!
         assertEquals(setOf("2026-12-05", "2026-01-02"), tasks.single().completedDates)
+        assertTrue(tasks.single().completionTimes.isEmpty())
+    }
+
+    @Test
+    fun dailyTasks_roundTripCompletionTimes() {
+        val tasks = listOf(
+            com.example.idem.data.model.DailyTask(
+                id = "1",
+                name = "Read",
+                completedDates = setOf("2026-12-05"),
+                completionTimes = mapOf("2026-12-05" to 1_765_000_000_000L),
+            ),
+        )
+        val parsed = HabitCodec.parseDaily(HabitCodec.dailyToJson(tasks).toString())!!
+        assertEquals(tasks, parsed)
+    }
+
+    @Test
+    fun dailyTasks_completionTimeWithoutDateListStillCountsAsCompleted() {
+        val raw = JSONArray().put(
+            JSONObject()
+                .put("id", "1")
+                .put("name", "Read")
+                .put("completionTimes", JSONObject().put("2026-12-5", 1_765_000_000_000L)),
+        ).toString()
+        val task = HabitCodec.parseDaily(raw)!!.single()
+        assertEquals(setOf("2026-12-05"), task.completedDates)
+        assertEquals(1_765_000_000_000L, task.completionTimes["2026-12-05"])
     }
 
     @Test

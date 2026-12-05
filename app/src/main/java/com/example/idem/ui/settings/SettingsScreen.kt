@@ -162,7 +162,7 @@ private fun ScheduleSection(vm: SettingsViewModel) {
     }
 
     AppButton(
-        "🔄 一键导入系统日程",
+        "🔄 Import system calendar",
         onClick = { importSystem() },
         container = Ui.PrimarySoft,
         modifier = Modifier.fillMaxWidth(),
@@ -170,7 +170,7 @@ private fun ScheduleSection(vm: SettingsViewModel) {
     )
     Spacer(Modifier.height(10.dp))
     AppButton(
-        "📥 导入日程文件 (.ics / .json)",
+        "📥 Import schedule file (.ics / .json)",
         onClick = { fileLauncher.launch(arrayOf("*/*")) },
         container = Ui.Btn,
         modifier = Modifier.fillMaxWidth(),
@@ -178,7 +178,7 @@ private fun ScheduleSection(vm: SettingsViewModel) {
     )
     Spacer(Modifier.height(10.dp))
     AppButton(
-        "📤 导出日程 (.ics)",
+        "📤 Export schedule (.ics)",
         onClick = { share(vm.exportScheduleIcs(), "text/calendar") },
         container = Ui.Btn,
         modifier = Modifier.fillMaxWidth(),
@@ -186,7 +186,7 @@ private fun ScheduleSection(vm: SettingsViewModel) {
     )
     Spacer(Modifier.height(10.dp))
     AppButton(
-        "📤 导出日程 (.json)",
+        "📤 Export schedule (.json)",
         onClick = { share(vm.exportScheduleJson(), "application/json") },
         container = Ui.Btn,
         modifier = Modifier.fillMaxWidth(),
@@ -194,7 +194,7 @@ private fun ScheduleSection(vm: SettingsViewModel) {
     )
     Spacer(Modifier.height(10.dp))
     AppButton(
-        "🧹 清空日程",
+        "🧹 Clear schedule",
         onClick = { vm.clearSchedule() },
         container = Ui.Btn,
         modifier = Modifier.fillMaxWidth(),

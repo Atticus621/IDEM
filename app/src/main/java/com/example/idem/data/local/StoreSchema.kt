@@ -16,9 +16,10 @@ object StoreSchema {
         val stored = store.getInt(StoreKeys.SCHEMA_VERSION, 0)
         if (stored == AppInfo.SCHEMA_VERSION) return
 
-        // v1 -> v2..v4: all migrations so far are reader-side (tolerant
+        // v1 -> v2..v5: all migrations so far are reader-side (tolerant
         // parsers + default values); no destructive rewrite is needed.
-        // Future migrations should read/rewrite keys here before bumping.
+        // Schema 5 adds DailyTask.completionTimes; schema-4 tasks simply load
+        // with an empty map. Future migrations should rewrite keys here.
         store.putInt(StoreKeys.SCHEMA_VERSION, AppInfo.SCHEMA_VERSION)
     }
 }

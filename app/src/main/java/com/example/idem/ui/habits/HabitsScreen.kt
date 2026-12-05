@@ -166,6 +166,7 @@ private fun DailyPanel(vm: HabitsViewModel) {
                     DailyTaskRow(
                         task = task,
                         done = dateStr in task.completedDates,
+                        completedAt = task.completionTimes[dateStr],
                         editable = isToday,
                         onToggle = { vm.toggleDaily(task.id) },
                         onDelete = { vm.deleteDaily(task.id) },
@@ -241,6 +242,7 @@ private fun DayNavigator(
 private fun DailyTaskRow(
     task: DailyTask,
     done: Boolean,
+    completedAt: Long?,
     editable: Boolean,
     onToggle: () -> Unit,
     onDelete: () -> Unit,
@@ -258,13 +260,21 @@ private fun DailyTaskRow(
             fontSize = 20.sp,
         )
         Spacer(Modifier.width(10.dp))
-        Text(
-            task.name,
-            Modifier.weight(1f),
-            color = if (done) Ui.TextLow else Ui.TextHi,
-            fontSize = 14.sp,
-            textDecoration = if (done) TextDecoration.LineThrough else TextDecoration.None,
-        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                task.name,
+                color = if (done) Ui.TextLow else Ui.TextHi,
+                fontSize = 14.sp,
+                textDecoration = if (done) TextDecoration.LineThrough else TextDecoration.None,
+            )
+            if (done) {
+                Text(
+                    if (completedAt != null) "Completed at ${Dates.hhmm(completedAt)}" else "Completed",
+                    color = Ui.TextLow,
+                    fontSize = 11.sp,
+                )
+            }
+        }
         if (editable) {
             Text(
                 "✕",
@@ -333,11 +343,18 @@ private fun PositiveTaskRow(task: PositiveTask, onToggle: () -> Unit, onDelete: 
                 fontSize = 14.sp,
                 textDecoration = if (task.done) TextDecoration.LineThrough else TextDecoration.None,
             )
+            if (task.createTime > 0) {
+                Text(
+                    "Created ${Dates.dateStr(task.createTime)} ${Dates.hhmm(task.createTime)}",
+                    color = Ui.TextLow,
+                    fontSize = 11.sp,
+                )
+            }
             if (task.done && task.finishTime != null) {
                 Text(
-                    "Completed on ${Dates.dateStr(task.finishTime)}",
+                    "Completed ${Dates.dateStr(task.finishTime)} ${Dates.hhmm(task.finishTime)}",
                     color = Ui.TextLow,
-                    fontSize = 12.sp,
+                    fontSize = 11.sp,
                 )
             }
         }

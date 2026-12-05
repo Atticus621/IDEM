@@ -33,11 +33,16 @@ object HabitCodec {
         list.forEach {
             val dates = JSONArray()
             it.completedDates.forEach { d -> dates.put(d) }
+            val times = JSONObject()
+            it.completionTimes.forEach { (date, millis) ->
+                times.put(Dates.normalizeDateKey(date), millis)
+            }
             put(
                 JSONObject()
                     .put("id", it.id)
                     .put("name", it.name)
-                    .put("completedDates", dates),
+                    .put("completedDates", dates)
+                    .put("completionTimes", times),
             )
         }
     }
@@ -50,6 +55,18 @@ object HabitCodec {
                 val o = arr.optJSONObject(i) ?: continue
                 val name = o.optString("name")
                 if (name.isEmpty()) continue
+                val completionTimes = buildMap {
+                    val times = o.optJSONObject("completionTimes")
+                    if (times != null) {
+                        val keys = times.keys()
+                        while (keys.hasNext()) {
+                            val rawKey = keys.next()
+                            val millis = times.optLong(rawKey, -1L)
+                            val date = Dates.normalizeDateKey(rawKey)
+                            if (date.isNotEmpty() && millis >= 0) put(date, millis)
+                        }
+                    }
+                }
                 val dates = buildSet {
                     val completed = o.optJSONArray("completedDates")
                     if (completed != null) {
@@ -57,13 +74,15 @@ object HabitCodec {
                             val d = completed.optString(k)
                             if (d.isNotEmpty()) add(Dates.normalizeDateKey(d))
                         }
-                    } else if (o.optBoolean("done", false)) {
+                    } else if (completionTimes.isEmpty() && o.optBoolean("done", false)) {
                         // Legacy single-flag task: map its `done` state to the
                         // last day it was used (or today).
                         add(fallbackDate)
                     }
+                    // Timestamps are authoritative if a date list is missing.
+                    addAll(completionTimes.keys)
                 }
-                add(DailyTask(o.optString("id"), name, dates))
+                add(DailyTask(o.optString("id"), name, dates, completionTimes))
             }
         }
     }

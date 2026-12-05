@@ -47,6 +47,12 @@ data class DailyTask(
     val name: String,
     /** Dates ("yyyy-MM-dd") this task was completed on, kept as history. */
     val completedDates: Set<String> = emptySet(),
+    /**
+     * Date ("yyyy-MM-dd") -> the moment the task was checked off.
+     * Legacy history (before schema 5) only has dates, so those entries may be
+     * absent while still being present in [completedDates].
+     */
+    val completionTimes: Map<String, Long> = emptyMap(),
 )
 
 data class PositiveTask(

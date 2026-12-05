@@ -46,12 +46,17 @@ class HabitRepository(
         val today = Dates.dateStr(clock.now())
         val next = _dailyTasks.value.map {
             if (it.id == id) {
-                val dates = if (today in it.completedDates) {
-                    it.completedDates - today
+                if (today in it.completedDates) {
+                    it.copy(
+                        completedDates = it.completedDates - today,
+                        completionTimes = it.completionTimes - today,
+                    )
                 } else {
-                    it.completedDates + today
+                    it.copy(
+                        completedDates = it.completedDates + today,
+                        completionTimes = it.completionTimes + (today to clock.now()),
+                    )
                 }
-                it.copy(completedDates = dates)
             } else {
                 it
             }

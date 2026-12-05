@@ -4,7 +4,7 @@
 where the day went, plan the week, and build better habits — with a clean
 white-and-blue, rounded interface.
 
-> **Status:** pre-release (`v0.5.0`). The major version stays at `0` while the
+> **Status:** pre-release (`v0.6.0`). The major version stays at `0` while the
 > app is in testing.
 
 ## Features

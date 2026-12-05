@@ -50,7 +50,8 @@ Hard rules:
 - Week events persist with historical keys `mainName`/`mainColor`/`subName`;
   the Kotlin model uses `categoryName`/`categoryColor`/`title`.
 - Daily completion dates are canonical padded `yyyy-MM-dd`; legacy unpadded
-  keys are normalized on read.
+  keys are normalized on read. Schema 5 adds `completionTimes`
+  (`date -> epoch millis`); legacy dates may be completed without a time.
 - An intentionally empty label list must stay empty (key presence matters).
 
 ## Style

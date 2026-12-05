@@ -54,9 +54,14 @@ class RepositoryTest {
         val id = repo.dailyTasks.value.single().id
         repo.toggleDaily(id)
         assertEquals(setOf("2026-12-05"), repo.dailyTasks.value.single().completedDates)
+        assertEquals(
+            mapOf("2026-12-05" to clock.now()),
+            repo.dailyTasks.value.single().completionTimes,
+        )
 
         repo.toggleDaily(id)
         assertTrue(repo.dailyTasks.value.single().completedDates.isEmpty())
+        assertTrue(repo.dailyTasks.value.single().completionTimes.isEmpty())
     }
 
     @Test

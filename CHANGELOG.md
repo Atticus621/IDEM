@@ -4,6 +4,21 @@ All notable changes to **24h Time Blocks** are documented here.
 The app follows [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 The persisted/backup data format has its own integer `SCHEMA_VERSION`.
 
+## [0.6.0] — 2026-12-05
+
+### Changed
+- The Time Ring's unmarked segments are neutral grey instead of blue.
+- Time records are listed oldest-first, so a newly added record appears at the
+  bottom of the list.
+- Daily tasks show the time they were checked off; one-time goals show their
+  creation time (and completion time once done).
+- Settings → Schedule buttons are fully in English (no mixed Chinese labels).
+
+### Data
+- **Schema v5**: daily tasks store `completionTimes` (`yyyy-MM-dd` → epoch
+  millis). Schema-v4 data and backups still load; earlier completed dates keep
+  working and simply show no time.
+
 ## [0.5.0] — 2026-12-05
 
 ### Changed

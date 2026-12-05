@@ -145,7 +145,8 @@ fun TimeScreen(vm: TimeViewModel) {
                 EmptyTip("No records yet today. Tap below to add one.")
             } else {
                 LazyColumn {
-                    items(logs.reversed(), key = { it.id }) { record ->
+                    // Oldest first: newly generated records appear at the bottom.
+                    items(logs, key = { it.id }) { record ->
                         LogItem(
                             record = record,
                             onEdit = { vm.openEditRecord(record.id) },
@@ -332,4 +333,6 @@ private fun centerTip(logs: List<TimeRecord>, viewDateMillis: Long, nowMillis: L
 
 /** Translucent tint applied to label colours so the ring stays soft. */
 private const val SEGMENT_ALPHA = 0.35f
-private val DEFAULT_SEGMENT = Color(0x382563EB)
+
+/** Unmarked time uses a neutral grey instead of the old translucent blue. */
+private val DEFAULT_SEGMENT = Color(0x3894A3B8)
