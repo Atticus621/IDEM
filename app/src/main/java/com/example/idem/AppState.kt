@@ -38,7 +38,6 @@ class AppState(val store: Store) {
     var calendarStartMillis by mutableStateOf(Dates.startOfWeek(System.currentTimeMillis()))
     var nowMillis by mutableStateOf(System.currentTimeMillis())
 
-    var showSettings by mutableStateOf(false)
     var showRecordModal by mutableStateOf(false)
     var showCalendarEventModal by mutableStateOf(false)
     var pendingCalendarStart: Long? by mutableStateOf(null)

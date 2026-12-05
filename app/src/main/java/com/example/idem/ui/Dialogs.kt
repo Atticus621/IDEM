@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -587,14 +588,14 @@ private fun PaletteGrid(selected: String, onPick: (String) -> Unit) {
 // ---------------- Settings ----------------
 
 @Composable
-fun SettingsDialog(state: AppState) {
+fun SettingsPanel(state: AppState) {
     var showExport by remember { mutableStateOf(false) }
     var showImport by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    Modal(onDismiss = { state.showSettings = false }) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text("⚙ Settings", color = Ui.TextHi, fontSize = 19.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(4.dp))
         Text(
@@ -664,7 +665,6 @@ fun SettingsDialog(state: AppState) {
         ScheduleSection(state)
 
         Spacer(Modifier.height(20.dp))
-        AppButton("Close", onClick = { state.showSettings = false }, container = Ui.Primary, modifier = Modifier.fillMaxWidth(), bold = true)
     }
 
     if (showExport) ExportDialog(state) { showExport = false }

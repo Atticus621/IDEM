@@ -4,6 +4,12 @@ All notable changes to **24h Time Blocks** are documented here.
 The app follows [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 The persisted/backup data format has its own integer `SCHEMA_VERSION`.
 
+## [0.3.3] — 2026-12-05
+
+### Changed
+- Settings is now a bottom tab alongside Time / Week / Habits, instead of a
+  dialog opened from the header gear.
+
 ## [0.3.2] — 2026-12-05
 
 ### Fixed

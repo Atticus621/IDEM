@@ -34,6 +34,7 @@ import kotlinx.coroutines.delay
 private const val TAB_TIME = 0
 private const val TAB_WEEK = 1
 private const val TAB_HABITS = 2
+private const val TAB_SETTINGS = 3
 
 @Composable
 fun App(state: AppState) {
@@ -57,7 +58,8 @@ fun App(state: AppState) {
                 when (state.selectedTab) {
                     TAB_TIME -> TimeRingPanel(state)
                     TAB_WEEK -> WeekCalendarPanel(state)
-                    else -> BehaviorPanel(state)
+                    TAB_HABITS -> BehaviorPanel(state)
+                    TAB_SETTINGS -> SettingsPanel(state)
                 }
             }
 
@@ -113,7 +115,6 @@ fun App(state: AppState) {
         )
     }
 
-    if (state.showSettings) SettingsDialog(state)
     if (state.showRecordModal) RecordDialog(state)
     if (state.showCalendarEventModal) CalendarEventDialog(state)
     if (state.showEventPicker) EventPickerDialog(state)
@@ -144,28 +145,19 @@ private fun AppHeader(state: AppState) {
                 when (state.selectedTab) {
                     TAB_TIME -> "Your day at a glance"
                     TAB_WEEK -> "Plan your week"
-                    else -> "Build better habits"
+                    TAB_HABITS -> "Build better habits"
+                    else -> "Settings"
                 },
                 color = Ui.TextLow,
                 fontSize = 12.sp
             )
-        }
-        Box(
-            Modifier
-                .size(42.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(Ui.Panel2)
-                .clickable { state.showSettings = true },
-            contentAlignment = Alignment.Center
-        ) {
-            Text("⚙", color = Ui.Primary, fontSize = 19.sp)
         }
     }
 }
 
 @Composable
 private fun BottomBar(state: AppState) {
-    val items = listOf("🕒" to "Time", "📅" to "Week", "🎯" to "Habits")
+    val items = listOf("🕒" to "Time", "📅" to "Week", "🎯" to "Habits", "⚙" to "Settings")
     Surface(
         modifier = Modifier
             .fillMaxWidth()
