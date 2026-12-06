@@ -26,6 +26,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -41,6 +42,7 @@ import com.example.idem.core.Dates
 import com.example.idem.data.model.DailyTask
 import com.example.idem.data.model.NegativeBehavior
 import com.example.idem.data.model.PositiveTask
+import com.example.idem.domain.DailyTasks
 import com.example.idem.ui.Ui
 import com.example.idem.ui.components.AppButton
 import com.example.idem.ui.components.AppTextField
@@ -126,9 +128,11 @@ private fun ListCard(
 @Composable
 private fun DailyPanel(vm: HabitsViewModel) {
     var text by rememberSaveable { mutableStateOf("") }
-    val tasks by vm.dailyTasks.collectAsState()
+    val allTasks by vm.dailyTasks.collectAsState()
     val viewDay = vm.viewDayMillis
     val dateStr = Dates.dateStr(viewDay)
+    // Tasks created today must not show as unfinished on earlier days.
+    val tasks = remember(allTasks, dateStr) { DailyTasks.forDate(allTasks, dateStr) }
     val isToday = Dates.isSameDay(viewDay, System.currentTimeMillis())
 
     Column(Modifier.fillMaxSize()) {
@@ -137,6 +141,7 @@ private fun DailyPanel(vm: HabitsViewModel) {
             isToday = isToday,
             onPrev = { vm.prevDay() },
             onNext = { vm.nextDay() },
+            onToday = { vm.goToday() },
             onPick = { y, m, d -> vm.setViewDay(y, m, d) },
         )
 
@@ -183,6 +188,7 @@ private fun DayNavigator(
     isToday: Boolean,
     onPrev: () -> Unit,
     onNext: () -> Unit,
+    onToday: () -> Unit,
     onPick: (Int, Int, Int) -> Unit,
 ) {
     // Kept as a tiny wrapper so the date picker wiring stays in one place.
@@ -235,6 +241,15 @@ private fun DayNavigator(
                 .clickable { onNext() },
             contentAlignment = Alignment.Center,
         ) { Text("→", color = Ui.TextHi, fontSize = 16.sp) }
+
+        Spacer(Modifier.width(8.dp))
+
+        AppButton(
+            "Today",
+            onClick = onToday,
+            container = Ui.PrimarySoft,
+            textSize = 12,
+        )
     }
 }
 

@@ -41,7 +41,11 @@ import com.example.idem.ui.components.AppButton
  * Pick a main label, optionally a sub-label, then Save records "now".
  */
 @Composable
-fun QuickAddScreen(vm: QuickAddViewModel, onClose: () -> Unit) {
+fun QuickAddScreen(
+    vm: QuickAddViewModel,
+    onClose: () -> Unit,
+    onSaved: () -> Unit = {},
+) {
     val context = LocalContext.current
     val mainLabels by vm.mainLabels.collectAsState()
     val subLabels by vm.subLabels.collectAsState()
@@ -159,6 +163,9 @@ fun QuickAddScreen(vm: QuickAddViewModel, onClose: () -> Unit) {
                                     "Saved $title at ${Dates.hhmm(record.timestamp)}",
                                     Toast.LENGTH_SHORT,
                                 ).show()
+                                // Refresh the ongoing notification immediately
+                                // so it names the activity just started.
+                                onSaved()
                                 onClose()
                             },
                             container = Ui.Primary,

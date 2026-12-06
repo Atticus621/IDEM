@@ -51,6 +51,7 @@ class RepositoryTest {
         val repo = HabitRepository(store, clock)
 
         repo.addDaily("Read")
+        assertEquals("2026-12-05", repo.dailyTasks.value.single().createdDate)
         val id = repo.dailyTasks.value.single().id
         repo.toggleDaily(id)
         assertEquals(setOf("2026-12-05"), repo.dailyTasks.value.single().completedDates)
@@ -80,6 +81,28 @@ class RepositoryTest {
             FakeClock(Dates.atTime(day, 12, 0)),
         )
         assertEquals(setOf("2026-12-05"), repo.dailyTasks.value.single().completedDates)
+    }
+
+    @Test
+    fun habitRepository_replaceAllBackfillsMissingCreatedDate() {
+        val clock = FakeClock(Dates.atTime(day, 12, 0))
+        val repo = HabitRepository(InMemoryKeyValueStore(), clock)
+
+        repo.replaceAll(
+            daily = listOf(
+                com.example.idem.data.model.DailyTask(
+                    id = "1",
+                    name = "Read",
+                    completedDates = setOf("2026-12-03"),
+                ),
+                com.example.idem.data.model.DailyTask(id = "2", name = "Meditate"),
+            ),
+            positive = emptyList(),
+            negative = emptyList(),
+        )
+
+        assertEquals("2026-12-03", repo.dailyTasks.value[0].createdDate)
+        assertEquals("2026-12-05", repo.dailyTasks.value[1].createdDate)
     }
 
     @Test

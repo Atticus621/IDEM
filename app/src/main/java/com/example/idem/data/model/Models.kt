@@ -53,6 +53,12 @@ data class DailyTask(
      * absent while still being present in [completedDates].
      */
     val completionTimes: Map<String, Long> = emptyMap(),
+    /**
+     * First day ("yyyy-MM-dd") this task applies to. A task added today must
+     * not appear as an unfinished item on earlier days. Empty means a legacy
+     * task that is treated as always having existed.
+     */
+    val createdDate: String = "",
 )
 
 data class PositiveTask(

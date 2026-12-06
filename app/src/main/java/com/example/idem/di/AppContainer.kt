@@ -28,7 +28,7 @@ class AppContainer(context: Context) {
     val application: Application = appContext as Application
     val clock: Clock = SystemClock
 
-    private val store = SharedPreferencesStore(appContext).also(StoreSchema::ensure)
+    private val store = SharedPreferencesStore(appContext).also { StoreSchema.ensure(it, clock) }
 
     val labels = LabelRepository(store)
     val records = RecordRepository(store)
@@ -37,7 +37,7 @@ class AppContainer(context: Context) {
 
     val backups = BackupManager(labels, records, schedule, habits)
     val scheduleService = ScheduleService(schedule, labels)
-    val quickAddNotifier = QuickAddNotifier(appContext, store)
+    val quickAddNotifier = QuickAddNotifier(appContext, store, records, clock)
 
     /** App-wide notice/confirm dialog state. */
     val feedback = FeedbackState()

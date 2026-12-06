@@ -1,6 +1,7 @@
 package com.example.idem.core
 
 import java.util.Calendar
+import kotlin.math.roundToInt
 
 /**
  * Date/time helpers used by every layer.
@@ -102,6 +103,34 @@ object Dates {
         val c = Calendar.getInstance().apply { timeInMillis = millis }
         return "${c.get(Calendar.YEAR)}/${c.get(Calendar.MONTH) + 1}/${c.get(Calendar.DAY_OF_MONTH)} " +
             "${pad2(c.get(Calendar.HOUR_OF_DAY))}:${pad2(c.get(Calendar.MINUTE))}:${pad2(c.get(Calendar.SECOND))}"
+    }
+
+    /** "2026-12-05 23:00" — year/month/day kept explicit for cross-day spans. */
+    fun dateTimeMinute(millis: Long): String = "${dateStr(millis)} ${hhmm(millis)}"
+
+    /** Whole days between the local dates containing [earlier] and [later]. */
+    fun daysBetween(earlier: Long, later: Long): Int {
+        val diff = startOfDay(later) - startOfDay(earlier)
+        // Rounding tolerates 23h/25h DST days.
+        return (diff / DAY_MS.toDouble()).roundToInt()
+    }
+
+    /** Compact human duration: "3h 12m", "2d 4h", "45m", "<1m". */
+    fun durationText(millis: Long): String {
+        val safe = millis.coerceAtLeast(0)
+        val totalMinutes = safe / 60_000
+        val days = totalMinutes / (24 * 60)
+        val hours = (totalMinutes % (24 * 60)) / 60
+        val minutes = totalMinutes % 60
+        return when {
+            days > 0 && hours > 0 -> "${days}d ${hours}h"
+            days > 0 -> "${days}d"
+            hours > 0 && minutes > 0 -> "${hours}h ${minutes}m"
+            hours > 0 -> "${hours}h"
+            totalMinutes > 0 -> "${minutes}m"
+            safe > 0 -> "<1m"
+            else -> "0m"
+        }
     }
 
     /** 0 = Monday … 6 = Sunday. */

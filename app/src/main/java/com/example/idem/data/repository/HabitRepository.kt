@@ -38,7 +38,11 @@ class HabitRepository(
     fun addDaily(name: String) {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return
-        val next = _dailyTasks.value + DailyTask(newId(), trimmed)
+        val next = _dailyTasks.value + DailyTask(
+            id = newId(),
+            name = trimmed,
+            createdDate = Dates.dateStr(clock.now()),
+        )
         commitDaily(next)
     }
 
@@ -134,7 +138,18 @@ class HabitRepository(
         positive: List<PositiveTask>,
         negative: List<NegativeBehavior>,
     ) {
-        commitDaily(daily)
+        // Old backups have no createdDate. Anchor each task to its earliest
+        // completion (or today) so imported history is not retroactively
+        // marked incomplete.
+        val today = Dates.dateStr(clock.now())
+        val migratedDaily = daily.map {
+            if (it.createdDate.isEmpty()) {
+                it.copy(createdDate = it.completedDates.minOrNull() ?: today)
+            } else {
+                it
+            }
+        }
+        commitDaily(migratedDaily)
         commitPositive(positive)
         commitNegative(negative)
     }

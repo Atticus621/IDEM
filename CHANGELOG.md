@@ -4,6 +4,34 @@ All notable changes to **24h Time Blocks** are documented here.
 The app follows [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 The persisted/backup data format has its own integer `SCHEMA_VERSION`.
 
+## [0.8.0] — 2026-12-06
+
+### Added
+- **Record durations** — every record shows how long it lasted (e.g. 07:00
+  Phone → 10:00 Study means Phone lasted 3h). The latest record has no
+  successor and keeps counting live; the ring centre shows the current
+  activity and its elapsed time.
+- **Cross-day `～` rows** — an activity that crosses midnight appears at the
+  top of each following day with its original year/month/day and a day counter
+  (`Day 1`, `Day 2`…), so multi-day spans stay readable. The rows are derived,
+  not stored.
+- **Today buttons** on Time and Habits jump back to the current day, matching
+  Week.
+- The quick-add notification now shows the activity currently in progress and
+  its elapsed time; it refreshes immediately when records change and every 30
+  seconds while the process is alive.
+- Settings is grouped into collapsible sections (App & updates, Backup, Quick
+  add, Schedule), so the page no longer lists every action at once.
+
+### Changed
+- Daily tasks are anchored to their creation date: a task added today no longer
+  appears as unfinished on earlier days; it applies today and onward.
+
+### Data
+- **Schema v6**: daily tasks store `createdDate`. Existing tasks are migrated
+  from their earliest completion date (or the upgrade date if never completed),
+  and old backups are backfilled on import.
+
 ## [0.7.0] — 2026-12-05
 
 ### Added

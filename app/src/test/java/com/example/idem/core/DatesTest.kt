@@ -49,4 +49,21 @@ class DatesTest {
             assertEquals(i, Dates.mondayIndex(Dates.addDays(monday, i)))
         }
     }
+
+    @Test
+    fun durationText_isCompactAndReadable() {
+        assertEquals("<1m", Dates.durationText(30_000))
+        assertEquals("45m", Dates.durationText(45 * 60_000L))
+        assertEquals("3h", Dates.durationText(3 * 3_600_000L))
+        assertEquals("3h 12m", Dates.durationText(3 * 3_600_000L + 12 * 60_000L))
+        assertEquals("2d 4h", Dates.durationText(52 * 3_600_000L))
+    }
+
+    @Test
+    fun daysBetween_countsCalendarDays() {
+        val day = Dates.fromDate(2026, 11, 5)
+        assertEquals(1, Dates.daysBetween(day, Dates.addDays(day, 1)))
+        assertEquals(3, Dates.daysBetween(day, Dates.addDays(day, 3)))
+        assertEquals(0, Dates.daysBetween(day, Dates.atTime(day, 23, 59)))
+    }
 }

@@ -14,36 +14,93 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.example.idem.MainActivity
 import com.example.idem.R
+import com.example.idem.core.Clock
+import com.example.idem.core.Dates
 import com.example.idem.data.local.KeyValueStore
+import com.example.idem.data.repository.RecordRepository
+import com.example.idem.domain.RecordQueries
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 /**
  * Optional ongoing notification that opens the lock-screen quick-add window.
+ * Its text shows the activity currently in progress and how long it has run,
+ * refreshing periodically while the process is alive.
  * The notification is public so its action can be used while the device is
  * locked; the activity draws over the keyguard via showWhenLocked.
  */
 class QuickAddNotifier(
     private val context: Context,
     private val store: KeyValueStore,
+    private val records: RecordRepository,
+    private val clock: Clock,
 ) {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var updateJob: Job? = null
+    private var recordsJob: Job? = null
 
     fun isEnabled(): Boolean = store.getInt(KEY_ENABLED, 0) == 1
 
     fun setEnabled(enabled: Boolean) {
         store.putInt(KEY_ENABLED, if (enabled) 1 else 0)
-        if (enabled) show() else cancel()
+        if (enabled) {
+            show()
+            startUpdates()
+        } else {
+            cancel()
+        }
     }
 
     /** Re-posts after app start / reboot when the user enabled it. */
     fun showIfEnabled() {
-        if (isEnabled()) show()
+        if (isEnabled()) {
+            show()
+            startUpdates()
+        }
+    }
+
+    /** Keeps the duration in the notification fresh while the app process lives. */
+    private fun startUpdates() {
+        if (updateJob?.isActive == true) return
+        // A record change switches the activity immediately; the ticker keeps
+        // the elapsed time moving while nothing changes.
+        recordsJob = scope.launch {
+            records.records.collect { if (isEnabled()) show() }
+        }
+        updateJob = scope.launch {
+            while (isActive) {
+                delay(30_000)
+                if (isEnabled()) show()
+            }
+        }
+    }
+
+    private fun stopUpdates() {
+        updateJob?.cancel()
+        recordsJob?.cancel()
+        updateJob = null
+        recordsJob = null
     }
 
     // The "Open IDEM" action intentionally launches MainActivity (which needs
     // an unlock); the "Add record" action itself is a broadcast.
     @SuppressLint("LaunchActivityFromNotification")
     fun show() {
-        if (!canPostNotifications()) return
+        if (!isEnabled() || !canPostNotifications()) return
         createChannel()
+
+        val now = clock.now()
+        val current = RecordQueries.currentActivity(records.records.value, now)
+        val title = current?.let { RecordQueries.label(it.record) } ?: "Quick add time record"
+        val text = current?.let {
+            "${Dates.durationText(it.elapsedMillis)} · since ${sinceText(it.record.timestamp, now)} · tap to switch"
+        } ?: "Tap to record what you're doing now"
 
         val quickIntent = Intent(context, QuickAddLaunchReceiver::class.java).apply {
             action = QuickAddLaunchReceiver.ACTION_QUICK_ADD
@@ -67,8 +124,8 @@ class QuickAddNotifier(
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
-            .setContentTitle("Quick add time record")
-            .setContentText("Tap to record what you're doing now")
+            .setContentTitle(title)
+            .setContentText(text)
             .setContentIntent(quickPendingIntent)
             .addAction(android.R.drawable.ic_input_add, "Add record", quickPendingIntent)
             .addAction(android.R.drawable.ic_menu_view, "Open IDEM", openPendingIntent)
@@ -82,14 +139,23 @@ class QuickAddNotifier(
 
         try {
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
-        } catch (e: SecurityException) {
+        } catch (_: SecurityException) {
             // POST_NOTIFICATIONS revoked after the permission check.
         }
     }
 
     fun cancel() {
+        stopUpdates()
         NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
     }
+
+    /** Shows the time only for today; older activities keep their full date. */
+    private fun sinceText(timestamp: Long, now: Long): String =
+        if (Dates.isSameDay(timestamp, now)) {
+            Dates.hhmm(timestamp)
+        } else {
+            Dates.dateTimeMinute(timestamp)
+        }
 
     private fun createChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return

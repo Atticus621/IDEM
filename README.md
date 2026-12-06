@@ -4,13 +4,18 @@
 where the day went, plan the week, and build better habits — with a clean
 white-and-blue, rounded interface.
 
-> **Status:** pre-release (`v0.7.0`). The major version stays at `0` while the
+> **Status:** pre-release (`v0.8.0`). The major version stays at `0` while the
 > app is in testing.
 
 ## Features
 
 - **Time Ring** — a 24-hour ring showing the current time and every record for
   the selected day, each label colouring its own segment.
+- **Durations & cross-day spans** — every record shows how long it lasted; the
+  record with no successor keeps counting live. Overnight activities appear on
+  each following day as a `～` row with the original year/month/day and a day
+  counter.
+- **Today navigation** — one tap from Time or Habits returns to the current day.
 - **Week Calendar** — the whole week fits the phone screen; tap a cell to add
   an event, or tap an event to edit/delete it. Overlapping events stack with a
   count badge.
@@ -19,7 +24,8 @@ white-and-blue, rounded interface.
   categories from the event dialog.
 - **Event details** — an optional free-text location (`name@room`) and an
   optional "30 minutes before" reminder per event.
-- **Lock-screen quick add** — optional ongoing notification; tap **Add record**
+- **Lock-screen quick add** — optional ongoing notification that names the
+  activity currently in progress and how long it has run; tap **Add record**
   on the lock screen to open a small card, pick a main/sub-label and save the
   current time without unlocking. Requires notification permission plus
   "Display over other apps" (used only to show the card; IDEM does not run a
@@ -35,6 +41,8 @@ white-and-blue, rounded interface.
 - **Edit records** — tap the pencil beside a record to change its main label,
   sub-label, colour, date and time; the ring updates immediately.
 - **Versioned backups** — export/import JSON with schema migration support.
+- **Organized settings** — App & updates, Backup, Quick add and Schedule live in
+  collapsible sections instead of one long list.
 - **Self-update** — Settings → Check for updates downloads and installs a newer
   APK from the GitHub releases, with download progress.
 - **Local-first** — everything is stored on-device, no account; the only

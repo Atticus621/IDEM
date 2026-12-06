@@ -3,7 +3,7 @@ package com.example.idem.data.model
 /** App + persisted-data version metadata. */
 object AppInfo {
     /** Human-facing app version, kept in sync with build.gradle.kts. */
-    const val VERSION = "0.7.0"
+    const val VERSION = "0.8.0"
 
     /**
      * Current persisted/backup data schema.
@@ -20,8 +20,10 @@ object AppInfo {
      *  5 - daily tasks also store `completionTimes` (date -> timestamp), and
      *      positive tasks display their existing `createTime`. Legacy dates
      *      without a timestamp still load.
+     *  6 - daily tasks store `createdDate`, so a task added today is not shown
+     *      as unfinished on earlier days. Missing on legacy data -> always on.
      */
-    const val SCHEMA_VERSION = 5
+    const val SCHEMA_VERSION = 6
 }
 
 /**

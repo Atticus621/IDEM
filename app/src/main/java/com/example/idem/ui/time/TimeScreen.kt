@@ -35,13 +35,17 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.toColorInt
 import com.example.idem.core.Dates
 import com.example.idem.data.model.TimeRecord
+import com.example.idem.domain.ContinuedRecord
+import com.example.idem.domain.DayRecordRow
 import com.example.idem.domain.RecordQueries
+import com.example.idem.domain.RecordSpan
 import com.example.idem.domain.RingSegments
 import com.example.idem.ui.Ui
 import com.example.idem.ui.components.AppButton
@@ -55,13 +59,25 @@ fun TimeScreen(vm: TimeViewModel) {
     val logs = remember(allRecords, vm.viewDateMillis) {
         RecordQueries.forDay(allRecords, vm.viewDateMillis)
     }
+    // Durations are shown in whole minutes, so round "now" down for the list;
+    // this keeps rows stable between minute ticks while the ring still ticks
+    // every second.
+    val now = vm.nowMillis
+    val listNow = now - now % 60_000L
+    val rows = remember(allRecords, vm.viewDateMillis, listNow) {
+        RecordQueries.rowsForDay(allRecords, vm.viewDateMillis, listNow)
+    }
+    val recordCount = rows.count { it is DayRecordRow.Actual }
+    val viewingToday = Dates.isSameDay(vm.viewDateMillis, now)
     val listState = rememberLazyListState()
     val scrollTarget = vm.scrollTargetRecordId
 
     // After adding a record, reveal it instead of leaving the list at the top.
-    LaunchedEffect(scrollTarget, logs) {
+    LaunchedEffect(scrollTarget, rows) {
         if (scrollTarget != null) {
-            val index = logs.indexOfFirst { it.id == scrollTarget }
+            val index = rows.indexOfFirst {
+                it is DayRecordRow.Actual && it.span.record.id == scrollTarget
+            }
             if (index >= 0) listState.animateScrollToItem(index)
             vm.consumeScrollTarget()
         }
@@ -108,6 +124,15 @@ fun TimeScreen(vm: TimeViewModel) {
 
             Spacer(Modifier.width(10.dp))
 
+            AppButton(
+                "Today",
+                onClick = { vm.goToday() },
+                container = Ui.PrimarySoft,
+                textSize = 12,
+            )
+
+            Spacer(Modifier.width(10.dp))
+
             Box(
                 Modifier
                     .size(40.dp)
@@ -132,7 +157,12 @@ fun TimeScreen(vm: TimeViewModel) {
         Spacer(Modifier.height(6.dp))
 
         Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Today's Records", color = Ui.TextHi, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                if (viewingToday) "Today's Records" else "Records",
+                color = Ui.TextHi,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
             Spacer(Modifier.width(8.dp))
             Box(
                 Modifier
@@ -140,7 +170,7 @@ fun TimeScreen(vm: TimeViewModel) {
                     .background(Ui.PrimarySoft)
                     .padding(horizontal = 8.dp, vertical = 2.dp),
             ) {
-                Text("${logs.size}", color = Ui.Primary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("$recordCount", color = Ui.Primary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -154,17 +184,26 @@ fun TimeScreen(vm: TimeViewModel) {
                 .border(1.dp, Ui.Border, RoundedCornerShape(20.dp))
                 .padding(14.dp),
         ) {
-            if (logs.isEmpty()) {
-                EmptyTip("No records yet today. Tap below to add one.")
+            if (rows.isEmpty()) {
+                EmptyTip(
+                    if (viewingToday) {
+                        "No records yet today. Tap below to add one."
+                    } else {
+                        "No records for this day. Tap below to add one."
+                    },
+                )
             } else {
                 LazyColumn(state = listState) {
                     // Oldest first: newly generated records appear at the bottom.
-                    items(logs, key = { it.id }) { record ->
-                        LogItem(
-                            record = record,
-                            onEdit = { vm.openEditRecord(record.id) },
-                            onDelete = { vm.deleteRecord(record.id) },
-                        )
+                    items(rows, key = { rowKey(it, vm.viewDateMillis) }) { row ->
+                        when (row) {
+                            is DayRecordRow.Actual -> LogItem(
+                                span = row.span,
+                                onEdit = { vm.openEditRecord(row.span.record.id) },
+                                onDelete = { vm.deleteRecord(row.span.record.id) },
+                            )
+                            is DayRecordRow.Continued -> ContinuedLogItem(row.continuation)
+                        }
                     }
                 }
             }
@@ -182,8 +221,14 @@ fun TimeScreen(vm: TimeViewModel) {
     if (vm.dialog != null) RecordDialog(vm)
 }
 
+private fun rowKey(row: DayRecordRow, viewDateMillis: Long): String = when (row) {
+    is DayRecordRow.Actual -> "rec-${row.span.record.id}"
+    is DayRecordRow.Continued -> "cont-${row.continuation.record.id}-$viewDateMillis"
+}
+
 @Composable
-private fun LogItem(record: TimeRecord, onEdit: () -> Unit, onDelete: () -> Unit) {
+private fun LogItem(span: RecordSpan, onEdit: () -> Unit, onDelete: () -> Unit) {
+    val record = span.record
     Row(
         Modifier
             .fillMaxWidth()
@@ -197,13 +242,8 @@ private fun LogItem(record: TimeRecord, onEdit: () -> Unit, onDelete: () -> Unit
         )
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            val title = if (record.subName.isNotEmpty()) {
-                "${record.mainName} · ${record.subName}"
-            } else {
-                record.mainName
-            }
-            Text(title, color = Ui.TextHi, fontSize = 14.sp)
-            Text(Dates.hhmm(record.timestamp), color = Ui.TextLow, fontSize = 12.sp)
+            Text(RecordQueries.label(record), color = Ui.TextHi, fontSize = 14.sp)
+            Text(recordDetail(span), color = Ui.TextLow, fontSize = 12.sp)
         }
         Text(
             "✎",
@@ -225,6 +265,58 @@ private fun LogItem(record: TimeRecord, onEdit: () -> Unit, onDelete: () -> Unit
             fontSize = 16.sp,
         )
     }
+}
+
+/** "07:00 · 3h · live", plus the end date when the next record is another day. */
+private fun recordDetail(span: RecordSpan): String = buildString {
+    append(Dates.hhmm(span.record.timestamp))
+    append(" · ")
+    append(Dates.durationText(span.durationMillis))
+    if (span.ongoing) append(" · live")
+    if (!Dates.isSameDay(span.record.timestamp, span.end)) {
+        append(" → ")
+        append(Dates.dateTimeMinute(span.end))
+    }
+}
+
+/**
+ * The previous activity carried over midnight, shown with "～". It is not a
+ * stored record; tapping it is not offered because the origin is authoritative.
+ */
+@Composable
+private fun ContinuedLogItem(cont: ContinuedRecord) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(12.dp)
+                .background(Ui.parse(cont.record.mainColor).copy(alpha = 0.45f), CircleShape),
+        )
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                "～ ${RecordQueries.label(cont.record)}",
+                color = Ui.TextMid,
+                fontSize = 14.sp,
+                fontStyle = FontStyle.Italic,
+            )
+            Text(continuedDetail(cont), color = Ui.TextLow, fontSize = 12.sp)
+        }
+    }
+}
+
+private fun continuedDetail(cont: ContinuedRecord): String = buildString {
+    append("From ")
+    append(Dates.dateTimeMinute(cont.originStart))
+    append(" · Day ")
+    append(cont.dayIndex)
+    append(" · ")
+    append(Dates.durationText(cont.durationMillis))
+    if (cont.ongoing) append(" · live")
 }
 
 @Composable
@@ -320,7 +412,7 @@ private fun ClockRing(
                 fontSize = 30.sp,
                 fontWeight = FontWeight.Bold,
             )
-            Text(centerTip(logs, viewDateMillis, nowMillis), color = Ui.TextMid, fontSize = 14.sp)
+            Text(centerTip(records, viewDateMillis, nowMillis), color = Ui.TextMid, fontSize = 14.sp)
         }
     }
 }
@@ -333,15 +425,16 @@ private fun centerTime(logs: List<TimeRecord>, viewDateMillis: Long, nowMillis: 
     return display?.let { Dates.hhmm(it) } ?: "--:--"
 }
 
-private fun centerTip(logs: List<TimeRecord>, viewDateMillis: Long, nowMillis: Long): String {
-    val viewingToday = Dates.isSameDay(viewDateMillis, nowMillis)
-    val dayEnd = Dates.startOfDay(viewDateMillis) + Dates.DAY_MS - 1
-    val latest = logs.lastOrNull { it.timestamp <= (if (viewingToday) nowMillis else dayEnd) }
-    return when {
-        latest != null -> "Latest: ${latest.mainName}${if (latest.subName.isNotEmpty()) " · ${latest.subName}" else ""}"
-        viewingToday -> "No records yet"
-        else -> "No records"
+private fun centerTip(records: List<TimeRecord>, viewDateMillis: Long, nowMillis: Long): String {
+    if (Dates.isSameDay(viewDateMillis, nowMillis)) {
+        val current = RecordQueries.currentActivity(records, nowMillis)
+        return current?.let {
+            "Now: ${RecordQueries.label(it.record)} · ${Dates.durationText(it.elapsedMillis)}"
+        } ?: "No records yet"
     }
+    val dayEnd = Dates.startOfDay(viewDateMillis) + Dates.DAY_MS - 1
+    val latest = records.filter { it.timestamp <= dayEnd }.maxByOrNull { it.timestamp }
+    return latest?.let { "Last: ${RecordQueries.label(it)}" } ?: "No records"
 }
 
 /** Translucent tint applied to label colours so the ring stays soft. */

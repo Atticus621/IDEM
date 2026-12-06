@@ -69,6 +69,26 @@ class JsonCodecTest {
     }
 
     @Test
+    fun dailyTasks_roundTripCreatedDate() {
+        val tasks = listOf(
+            com.example.idem.data.model.DailyTask(
+                id = "1",
+                name = "Meditate",
+                createdDate = "2026-12-06",
+            ),
+        )
+        val parsed = HabitCodec.parseDaily(HabitCodec.dailyToJson(tasks).toString())!!
+        assertEquals(tasks, parsed)
+    }
+
+    @Test
+    fun dailyTasks_legacyTaskWithoutCreatedDateStaysAlwaysVisible() {
+        val raw = JSONArray().put(JSONObject().put("id", "1").put("name", "Read")).toString()
+        val task = HabitCodec.parseDaily(raw)!!.single()
+        assertEquals("", task.createdDate)
+    }
+
+    @Test
     fun dailyTasks_legacyDoneFlagMapsToFallbackDate() {
         val raw = JSONArray().put(JSONObject().put("id", "1").put("name", "Read").put("done", true))
         val tasks = HabitCodec.dailyFromJson(raw, legacyDoneDate = "2026-12-5")

@@ -42,7 +42,8 @@ object HabitCodec {
                     .put("id", it.id)
                     .put("name", it.name)
                     .put("completedDates", dates)
-                    .put("completionTimes", times),
+                    .put("completionTimes", times)
+                    .put("createdDate", it.createdDate),
             )
         }
     }
@@ -82,7 +83,17 @@ object HabitCodec {
                     // Timestamps are authoritative if a date list is missing.
                     addAll(completionTimes.keys)
                 }
-                add(DailyTask(o.optString("id"), name, dates, completionTimes))
+                add(
+                    DailyTask(
+                        id = o.optString("id"),
+                        name = name,
+                        completedDates = dates,
+                        completionTimes = completionTimes,
+                        // Missing in older backups: keep it empty so the task
+                        // stays visible on past days (no data is hidden).
+                        createdDate = Dates.normalizeDateKey(o.optString("createdDate")),
+                    ),
+                )
             }
         }
     }

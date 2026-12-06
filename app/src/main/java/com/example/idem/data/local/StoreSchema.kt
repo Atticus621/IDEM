@@ -1,5 +1,7 @@
 package com.example.idem.data.local
 
+import com.example.idem.core.Clock
+import com.example.idem.core.Dates
 import com.example.idem.data.model.AppInfo
 
 /**
@@ -12,14 +14,32 @@ import com.example.idem.data.model.AppInfo
  *  4. add a test in `JsonCodecTest` / `BackupManagerTest`.
  */
 object StoreSchema {
-    fun ensure(store: KeyValueStore) {
+    fun ensure(store: KeyValueStore, clock: Clock) {
         val stored = store.getInt(StoreKeys.SCHEMA_VERSION, 0)
         if (stored == AppInfo.SCHEMA_VERSION) return
 
-        // v1 -> v2..v5: all migrations so far are reader-side (tolerant
-        // parsers + default values); no destructive rewrite is needed.
-        // Schema 5 adds DailyTask.completionTimes; schema-4 tasks simply load
-        // with an empty map. Future migrations should rewrite keys here.
+        // v1 -> v5 were reader-side only (tolerant parsers + defaults).
+        // Schema 6 adds DailyTask.createdDate; give existing tasks a start
+        // date so today's additions stop showing up on earlier days. The
+        // earliest completion is the best available evidence of when a task
+        // began; a never-completed task is anchored to today.
+        if (stored < 6) backfillDailyCreatedDates(store, Dates.dateStr(clock.now()))
+
         store.putInt(StoreKeys.SCHEMA_VERSION, AppInfo.SCHEMA_VERSION)
+    }
+
+    private fun backfillDailyCreatedDates(store: KeyValueStore, today: String) {
+        val raw = store.getString(StoreKeys.DAILY_TASKS) ?: return
+        val tasks = HabitCodec.parseDaily(raw) ?: return
+        val migrated = tasks.map { task ->
+            if (task.createdDate.isNotEmpty()) {
+                task
+            } else {
+                task.copy(createdDate = task.completedDates.minOrNull() ?: today)
+            }
+        }
+        if (migrated != tasks) {
+            store.putString(StoreKeys.DAILY_TASKS, HabitCodec.encodeDaily(migrated, today))
+        }
     }
 }

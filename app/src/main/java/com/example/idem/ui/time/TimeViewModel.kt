@@ -65,7 +65,9 @@ class TimeViewModel(
     init {
         viewModelScope.launch {
             while (true) {
-                delay(30_000)
+                // Tick once a second so the ongoing record's duration and the
+                // ring's "now" edge stay live while the screen is open.
+                delay(1_000)
                 nowMillis = clock.now()
             }
         }
@@ -79,6 +81,12 @@ class TimeViewModel(
 
     fun nextDay() {
         viewDateMillis = Dates.addDays(viewDateMillis, 1)
+    }
+
+    /** Jump back to the real today, like the Week tab's Today button. */
+    fun goToday() {
+        nowMillis = clock.now()
+        viewDateMillis = Dates.startOfDay(nowMillis)
     }
 
     fun setViewDate(year: Int, monthZeroBased: Int, day: Int) {

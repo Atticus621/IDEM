@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.StateFlow
 /** State + actions for the Habits tab. */
 class HabitsViewModel(
     private val habits: HabitRepository,
-    clock: Clock,
+    private val clock: Clock,
     private val feedback: FeedbackState,
 ) : ViewModel() {
 
@@ -38,6 +38,11 @@ class HabitsViewModel(
 
     fun setViewDay(year: Int, monthZeroBased: Int, day: Int) {
         viewDayMillis = Dates.fromDate(year, monthZeroBased, day)
+    }
+
+    /** Jump back to the real today, like the Week tab's Today button. */
+    fun goToday() {
+        viewDayMillis = Dates.startOfDay(clock.now())
     }
 
     // ---------- daily ----------

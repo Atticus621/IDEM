@@ -35,7 +35,11 @@ class QuickAddActivity : ComponentActivity() {
         setContent {
             IDEMTheme {
                 val vm: QuickAddViewModel = viewModel(factory = factory)
-                QuickAddScreen(vm, onClose = { finish() })
+                QuickAddScreen(
+                    vm,
+                    onClose = { finish() },
+                    onSaved = { container.quickAddNotifier.show() },
+                )
             }
         }
     }
