@@ -47,7 +47,7 @@ import com.example.idem.ui.week.WeekViewModel
 
 private enum class AppTab(val icon: String, val label: String, val subtitle: String) {
     Time("🕒", "Time", "Your day at a glance"),
-    Week("📅", "Week", "Plan your week"),
+    Week("📅", "Calendar", "Plan your days and months"),
     Habits("🎯", "Habits", "Build better habits"),
     Apps("📱", "Apps", "Screen time & app usage"),
     Settings("⚙", "Settings", "Settings"),

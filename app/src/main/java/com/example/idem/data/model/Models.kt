@@ -11,6 +11,8 @@ enum class LabelKind {
     Main,
     Sub,
     WeekCategory,
+    /** Habits' own label set, deliberately isolated from Time records. */
+    Habit,
 }
 
 data class TimeRecord(
@@ -48,7 +50,7 @@ data class DailyTask(
     /** Dates ("yyyy-MM-dd") this task was completed on, kept as history. */
     val completedDates: Set<String> = emptySet(),
     /**
-     * Date ("yyyy-MM-dd") -> the moment the task was checked off.
+     * Date ("yyyy-MM-dd") -> the moment the task was last checked off.
      * Legacy history (before schema 5) only has dates, so those entries may be
      * absent while still being present in [completedDates].
      */
@@ -59,6 +61,16 @@ data class DailyTask(
      * task that is treated as always having existed.
      */
     val createdDate: String = "",
+    /** How many times the task should be done on a day. At least 1. */
+    val target: Int = 1,
+    /**
+     * Date ("yyyy-MM-dd") -> completed count for that day. Legacy entries may
+     * be absent for days present in [completedDates]; those count as one
+     * completion (see `HabitRules.countOn`).
+     */
+    val counts: Map<String, Int> = emptyMap(),
+    /** Name of a label in the isolated habit label set; empty when unlabelled. */
+    val labelName: String = "",
 )
 
 data class PositiveTask(
@@ -67,12 +79,22 @@ data class PositiveTask(
     val done: Boolean,
     val createTime: Long,
     val finishTime: Long?,
+    /** How many times the goal should be completed. At least 1. */
+    val target: Int = 1,
+    /** Completed count; may exceed [target] so extra effort is still counted. */
+    val count: Int = 0,
+    /** Name of a label in the isolated habit label set; empty when unlabelled. */
+    val labelName: String = "",
 )
 
 data class NegativeBehavior(
     val id: String,
     val name: String,
     val records: List<Long>,
+    /** Maximum number of records allowed per local day. At least 1. */
+    val limit: Int = 1,
+    /** Name of a label in the isolated habit label set; empty when unlabelled. */
+    val labelName: String = "",
 )
 
 /**

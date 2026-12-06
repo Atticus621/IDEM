@@ -51,6 +51,7 @@ class BackupManagerTest {
             ),
         )
         assertEquals(OpResult.Success, labels.add(LabelKind.WeekCategory, "社团", "#000000"))
+        assertEquals(OpResult.Success, labels.add(LabelKind.Habit, "Focus", "#000000"))
 
         val backup = manager.export()
         manager.clearAll()
@@ -66,6 +67,7 @@ class BackupManagerTest {
         assertEquals("Math", schedule.events.value.single().title)
         assertEquals("Read", habits.dailyTasks.value.single().name)
         assertTrue(labels.weekLabels.value.any { it.name == "社团" })
+        assertTrue(labels.habitLabels.value.any { it.name == "Focus" })
         assertEquals("Alpha", usage.days.value.single().apps.single().label)
     }
 
@@ -98,6 +100,7 @@ class BackupManagerTest {
         assertEquals(emptyList<Label>(), labels.mainLabels.value)
         assertEquals(emptyList<Label>(), labels.subLabels.value)
         assertEquals(emptyList<Label>(), labels.weekLabels.value)
+        assertEquals(emptyList<Label>(), labels.habitLabels.value)
     }
 
     @Test

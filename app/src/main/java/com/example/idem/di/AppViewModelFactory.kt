@@ -28,6 +28,7 @@ class AppViewModelFactory(private val container: AppContainer) : ViewModelProvid
             )
             modelClass.isAssignableFrom(HabitsViewModel::class.java) -> HabitsViewModel(
                 container.habits,
+                container.labels,
                 container.clock,
                 container.feedback,
             )

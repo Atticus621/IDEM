@@ -36,6 +36,7 @@ class BackupManager(
         positiveTasks = habits.positiveTasks.value,
         negativeBehaviors = habits.negativeBehaviors.value,
         usageDays = usage.days.value,
+        habitLabels = labels.habitLabels.value,
     )
 
     fun import(text: String): OpResult {
@@ -53,6 +54,7 @@ class BackupManager(
             main = snapshot.mainLabels ?: Defaults.mainLabels,
             sub = snapshot.subLabels ?: Defaults.subLabels,
             week = snapshot.weekLabels ?: Defaults.weekMainLabels,
+            habit = snapshot.habitLabels ?: Defaults.habitLabels,
         )
         records.replaceAll(snapshot.records)
         schedule.replaceAll(snapshot.events)

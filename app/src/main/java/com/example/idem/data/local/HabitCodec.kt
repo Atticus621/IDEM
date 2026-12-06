@@ -37,13 +37,20 @@ object HabitCodec {
             it.completionTimes.forEach { (date, millis) ->
                 times.put(Dates.normalizeDateKey(date), millis)
             }
+            val counts = JSONObject()
+            it.counts.forEach { (date, count) ->
+                counts.put(Dates.normalizeDateKey(date), count)
+            }
             put(
                 JSONObject()
                     .put("id", it.id)
                     .put("name", it.name)
                     .put("completedDates", dates)
                     .put("completionTimes", times)
-                    .put("createdDate", it.createdDate),
+                    .put("createdDate", it.createdDate)
+                    .put("target", it.target.coerceAtLeast(1))
+                    .put("counts", counts)
+                    .put("labelName", it.labelName),
             )
         }
     }
@@ -68,6 +75,18 @@ object HabitCodec {
                         }
                     }
                 }
+                val counts = buildMap {
+                    val stored = o.optJSONObject("counts")
+                    if (stored != null) {
+                        val keys = stored.keys()
+                        while (keys.hasNext()) {
+                            val rawKey = keys.next()
+                            val date = Dates.normalizeDateKey(rawKey)
+                            val count = stored.optInt(rawKey, 0)
+                            if (date.isNotEmpty() && count > 0) put(date, count)
+                        }
+                    }
+                }
                 val dates = buildSet {
                     val completed = o.optJSONArray("completedDates")
                     if (completed != null) {
@@ -80,8 +99,9 @@ object HabitCodec {
                         // last day it was used (or today).
                         add(fallbackDate)
                     }
-                    // Timestamps are authoritative if a date list is missing.
+                    // Timestamps and counts are authoritative if a date list is missing.
                     addAll(completionTimes.keys)
+                    addAll(counts.keys)
                 }
                 add(
                     DailyTask(
@@ -92,6 +112,9 @@ object HabitCodec {
                         // Missing in older backups: keep it empty so the task
                         // stays visible on past days (no data is hidden).
                         createdDate = Dates.normalizeDateKey(o.optString("createdDate")),
+                        target = o.optInt("target", 1).coerceAtLeast(1),
+                        counts = counts,
+                        labelName = o.optString("labelName"),
                     ),
                 )
             }
@@ -115,7 +138,10 @@ object HabitCodec {
                     .put("name", it.name)
                     .put("done", it.done)
                     .put("createTime", it.createTime)
-                    .put("finishTime", it.finishTime ?: JSONObject.NULL),
+                    .put("finishTime", it.finishTime ?: JSONObject.NULL)
+                    .put("target", it.target.coerceAtLeast(1))
+                    .put("count", it.count)
+                    .put("labelName", it.labelName),
             )
         }
     }
@@ -128,13 +154,25 @@ object HabitCodec {
                 val name = o.optString("name")
                 if (name.isEmpty()) continue
                 val ft = if (o.isNull("finishTime")) null else o.optLong("finishTime", 0L)
+                val target = o.optInt("target", 1).coerceAtLeast(1)
+                val legacyDone = o.optBoolean("done", false)
+                val count = if (o.has("count")) {
+                    o.optInt("count", 0).coerceAtLeast(0)
+                } else if (legacyDone) {
+                    target
+                } else {
+                    0
+                }
                 add(
                     PositiveTask(
                         id = o.optString("id"),
                         name = name,
-                        done = o.optBoolean("done", false),
+                        done = legacyDone || count >= target,
                         createTime = o.optLong("createTime", 0L),
                         finishTime = if (ft == 0L) null else ft,
+                        target = target,
+                        count = count,
+                        labelName = o.optString("labelName"),
                     ),
                 )
             }
@@ -154,7 +192,14 @@ object HabitCodec {
         list.forEach {
             val recs = JSONArray()
             it.records.forEach { r -> recs.put(JSONObject().put("time", r)) }
-            put(JSONObject().put("id", it.id).put("name", it.name).put("records", recs))
+            put(
+                JSONObject()
+                    .put("id", it.id)
+                    .put("name", it.name)
+                    .put("records", recs)
+                    .put("limit", it.limit.coerceAtLeast(1))
+                    .put("labelName", it.labelName),
+            )
         }
     }
 
@@ -180,7 +225,15 @@ object HabitCodec {
                         }
                     }
                 }
-                add(NegativeBehavior(o.optString("id"), name, records))
+                add(
+                    NegativeBehavior(
+                        id = o.optString("id"),
+                        name = name,
+                        records = records,
+                        limit = o.optInt("limit", 1).coerceAtLeast(1),
+                        labelName = o.optString("labelName"),
+                    ),
+                )
             }
         }
     }

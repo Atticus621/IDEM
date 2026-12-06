@@ -46,7 +46,7 @@ class RepositoryTest {
     }
 
     @Test
-    fun habitRepository_toggleUsesPaddedIsoDate() {
+    fun habitRepository_incrementUsesPaddedIsoDate() {
         val clock = FakeClock(Dates.atTime(day, 12, 0))
         val store = InMemoryKeyValueStore()
         val repo = HabitRepository(store, clock)
@@ -54,16 +54,81 @@ class RepositoryTest {
         repo.addDaily("Read")
         assertEquals("2026-12-05", repo.dailyTasks.value.single().createdDate)
         val id = repo.dailyTasks.value.single().id
-        repo.toggleDaily(id)
+        repo.incrementDaily(id)
         assertEquals(setOf("2026-12-05"), repo.dailyTasks.value.single().completedDates)
         assertEquals(
             mapOf("2026-12-05" to clock.now()),
             repo.dailyTasks.value.single().completionTimes,
         )
+        assertEquals(mapOf("2026-12-05" to 1), repo.dailyTasks.value.single().counts)
 
-        repo.toggleDaily(id)
+        repo.decrementDaily(id)
         assertTrue(repo.dailyTasks.value.single().completedDates.isEmpty())
         assertTrue(repo.dailyTasks.value.single().completionTimes.isEmpty())
+        assertTrue(repo.dailyTasks.value.single().counts.isEmpty())
+    }
+
+    @Test
+    fun habitRepository_countsCanExceedTargetAndFieldsAreEditable() {
+        val clock = FakeClock(Dates.atTime(day, 12, 0))
+        val repo = HabitRepository(InMemoryKeyValueStore(), clock)
+
+        repo.addDaily("Water", target = 3, labelName = "Health")
+        val daily = repo.dailyTasks.value.single()
+        assertEquals(3, daily.target)
+        assertEquals("Health", daily.labelName)
+        repeat(4) { repo.incrementDaily(daily.id) }
+        assertEquals(4, repo.dailyTasks.value.single().counts["2026-12-05"])
+        repo.decrementDaily(daily.id)
+        assertEquals(3, repo.dailyTasks.value.single().counts["2026-12-05"])
+
+        repo.updateDaily(daily.id, "Water 2", target = 2, labelName = "Study")
+        val edited = repo.dailyTasks.value.single()
+        assertEquals("Water 2", edited.name)
+        assertEquals(2, edited.target)
+        assertEquals("Study", edited.labelName)
+
+        repo.addPositive("Push-ups", target = 2, labelName = "Exercise")
+        val goal = repo.positiveTasks.value.single()
+        repeat(3) { repo.incrementPositive(goal.id) }
+        assertEquals(3, repo.positiveTasks.value.single().count)
+        assertTrue(repo.positiveTasks.value.single().done)
+        repo.decrementPositive(goal.id)
+        assertEquals(2, repo.positiveTasks.value.single().count)
+        assertTrue(repo.positiveTasks.value.single().done)
+
+        repo.updatePositive(goal.id, "Push-ups!", target = 5, labelName = "Health")
+        assertEquals(5, repo.positiveTasks.value.single().target)
+        assertTrue(!repo.positiveTasks.value.single().done)
+        assertEquals("Health", repo.positiveTasks.value.single().labelName)
+
+        repo.addNegative("Phone", limit = 2, labelName = "Phone")
+        assertEquals(2, repo.negativeBehaviors.value.single().limit)
+        assertEquals("Phone", repo.negativeBehaviors.value.single().labelName)
+        repo.updateNegative(repo.negativeBehaviors.value.single().id, "Phone use", 1, "Study")
+        assertEquals("Phone use", repo.negativeBehaviors.value.single().name)
+        assertEquals(1, repo.negativeBehaviors.value.single().limit)
+    }
+
+    @Test
+    fun habitRepository_labelRenameAndDeleteStayInSync() {
+        val repo = HabitRepository(
+            InMemoryKeyValueStore(),
+            FakeClock(Dates.atTime(day, 12, 0)),
+        )
+        repo.addDaily("Read", labelName = "Study")
+        repo.addPositive("Run", labelName = "Study")
+        repo.addNegative("Phone", labelName = "Study")
+
+        repo.renameLabel("Study", "Focus")
+        assertEquals("Focus", repo.dailyTasks.value.single().labelName)
+        assertEquals("Focus", repo.positiveTasks.value.single().labelName)
+        assertEquals("Focus", repo.negativeBehaviors.value.single().labelName)
+
+        repo.clearLabel("Focus")
+        assertEquals("", repo.dailyTasks.value.single().labelName)
+        assertEquals("", repo.positiveTasks.value.single().labelName)
+        assertEquals("", repo.negativeBehaviors.value.single().labelName)
     }
 
     @Test
@@ -113,8 +178,9 @@ class RepositoryTest {
 
         repo.addPositive("Finish report")
         val goal = repo.positiveTasks.value.single()
-        repo.togglePositive(goal.id)
+        repo.incrementPositive(goal.id)
         assertTrue(repo.positiveTasks.value.single().done)
+        assertEquals(1, repo.positiveTasks.value.single().count)
         assertEquals(clock.now(), repo.positiveTasks.value.single().finishTime)
 
         repo.addNegative("Late night")

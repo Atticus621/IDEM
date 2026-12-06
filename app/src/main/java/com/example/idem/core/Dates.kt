@@ -14,6 +14,11 @@ import kotlin.math.roundToInt
 object Dates {
     const val DAY_MS: Long = 24L * 60 * 60 * 1000
 
+    private val MONTH_NAMES = listOf(
+        "January", "February", "March", "April", "May", "June",
+        "July", "August", "September", "October", "November", "December",
+    )
+
     fun pad2(n: Int): String = n.toString().padStart(2, '0')
 
     fun startOfDay(millis: Long): Long = Calendar.getInstance().apply {
@@ -52,6 +57,34 @@ object Dates {
         if (diff < 0) diff += 7
         c.add(Calendar.DAY_OF_MONTH, -diff)
         return c.timeInMillis
+    }
+
+    /** First moment (00:00) of the month containing [millis]. */
+    fun startOfMonth(millis: Long): Long = Calendar.getInstance().apply {
+        timeInMillis = millis
+        set(Calendar.DAY_OF_MONTH, 1)
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+
+    fun addMonths(millis: Long, months: Int): Long = Calendar.getInstance().apply {
+        timeInMillis = startOfMonth(millis)
+        add(Calendar.MONTH, months)
+    }.timeInMillis
+
+    fun isSameMonth(a: Long, b: Long): Boolean {
+        val ca = Calendar.getInstance().apply { timeInMillis = a }
+        val cb = Calendar.getInstance().apply { timeInMillis = b }
+        return ca.get(Calendar.YEAR) == cb.get(Calendar.YEAR) &&
+            ca.get(Calendar.MONTH) == cb.get(Calendar.MONTH)
+    }
+
+    /** "December 2026" (English, matching the rest of the UI). */
+    fun monthLabel(millis: Long): String {
+        val c = Calendar.getInstance().apply { timeInMillis = millis }
+        return "${MONTH_NAMES[c.get(Calendar.MONTH)]} ${c.get(Calendar.YEAR)}"
     }
 
     /** Combines a day with a wall-clock time. */
@@ -93,6 +126,9 @@ object Dates {
         if (month !in 1..12 || day !in 1..31) return raw.trim()
         return "$year-${pad2(month)}-${pad2(day)}"
     }
+
+    fun dayOfMonth(millis: Long): Int =
+        Calendar.getInstance().apply { timeInMillis = millis }.get(Calendar.DAY_OF_MONTH)
 
     fun monthDay(millis: Long): String {
         val c = Calendar.getInstance().apply { timeInMillis = millis }

@@ -60,6 +60,18 @@ class DatesTest {
     }
 
     @Test
+    fun monthHelpers_normalizeMonthsAndLabels() {
+        val midMonth = Dates.fromDate(2026, 11, 15)
+        assertEquals(Dates.fromDate(2026, 11, 1), Dates.startOfMonth(midMonth))
+        assertEquals(Dates.fromDate(2026, 10, 1), Dates.addMonths(midMonth, -1))
+        assertEquals(Dates.fromDate(2027, 0, 1), Dates.addMonths(midMonth, 1))
+        assertTrue(Dates.isSameMonth(midMonth, Dates.fromDate(2026, 11, 1)))
+        assertTrue(!Dates.isSameMonth(midMonth, Dates.fromDate(2026, 10, 30)))
+        assertEquals("December 2026", Dates.monthLabel(midMonth))
+        assertEquals(15, Dates.dayOfMonth(midMonth))
+    }
+
+    @Test
     fun daysBetween_countsCalendarDays() {
         val day = Dates.fromDate(2026, 11, 5)
         assertEquals(1, Dates.daysBetween(day, Dates.addDays(day, 1)))

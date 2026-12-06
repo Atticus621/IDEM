@@ -3,7 +3,7 @@ package com.example.idem.data.model
 /** App + persisted-data version metadata. */
 object AppInfo {
     /** Human-facing app version, kept in sync with build.gradle.kts. */
-    const val VERSION = "0.9.0"
+    const val VERSION = "0.10.0"
 
     /**
      * Current persisted/backup data schema.
@@ -24,8 +24,11 @@ object AppInfo {
      *      as unfinished on earlier days. Missing on legacy data -> always on.
      *  7 - adds locally stored screen-time history (`usageDays`). Older data
      *      and backups simply load with no usage history.
+     *  8 - habits gain target counts / daily limits and their own label set
+     *      (`habitLabels`). Missing fields default to one and no label, so
+     *      older data and backups load unchanged.
      */
-    const val SCHEMA_VERSION = 7
+    const val SCHEMA_VERSION = 8
 }
 
 /**
@@ -74,5 +77,18 @@ object Defaults {
         Label("竞赛", "#f97316"),
         Label("课程", "#3b82f6"),
         Label("实验", "#22c55e"),
+    )
+
+    /**
+     * Independent label set for Habits. Kept separate from Time labels on
+     * purpose: a habit's "Study" does not create a Time record label, and
+     * editing Time labels never changes how habits are grouped.
+     */
+    val habitLabels = listOf(
+        Label("Study", "#3b82f6"),
+        Label("Exercise", "#22c55e"),
+        Label("Phone", "#ef4444"),
+        Label("Reading", "#8b5cf6"),
+        Label("Health", "#f59e0b"),
     )
 }

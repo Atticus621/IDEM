@@ -4,7 +4,7 @@
 where the day went, plan the week, and build better habits — with a clean
 white-and-blue, rounded interface.
 
-> **Status:** pre-release (`v0.9.0`). The major version stays at `0` while the
+> **Status:** pre-release (`v0.10.0`). The major version stays at `0` while the
 > app is in testing.
 
 ## Features
@@ -19,9 +19,11 @@ white-and-blue, rounded interface.
 - **Apps tab** — daily screen time, a 24-hour usage distribution chart and
   per-app foreground time. Requires the one-time Android "Usage access" grant;
   the history is stored locally in IDEM and included in backups.
-- **Week Calendar** — the whole week fits the phone screen; tap a cell to add
-  an event, or tap an event to edit/delete it. Overlapping events stack with a
-  count badge.
+- **Calendar (week + month)** — the whole week fits the phone screen; tap a
+  cell to add an event, or tap an event to edit/delete it. Overlapping events
+  stack with a count badge. Switch to the month grid for a heat map: days with
+  more scheduled hours turn redder, and each cell shows the event count and
+  scheduled duration.
 - **Week categories** — every event belongs to a category (考试 / 竞赛 / 课程 /
   实验 by default) that sets its colour; add, rename, recolour or delete
   categories from the event dialog.
@@ -40,7 +42,11 @@ white-and-blue, rounded interface.
 - **Grouped labels** — each sub-label belongs to a main label (e.g. Study →
   Class / Practice), and sub-labels can only be chosen after a main is picked.
 - **Habits** — daily tasks with per-day completion history, one-time positive
-  goals, and negative habits with counters.
+  goals, and negative habits with counters. Daily/positive items have a target
+  count (extra completions still count), negative habits have a daily limit,
+  and every habit can be renamed, relabelled or changed from its row. Habits
+  use their own label set (Study / Exercise / Phone …), isolated from Time
+  labels.
 - **Edit records** — tap the pencil beside a record to change its main label,
   sub-label, colour, date and time; the ring updates immediately.
 - **Versioned backups** — export/import JSON with schema migration support.

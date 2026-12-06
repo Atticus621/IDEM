@@ -20,7 +20,7 @@ Codec + KeyValueStore (data/local)
 SharedPreferences
 ```
 
-`domain/` 是不依赖 Android / Compose 的纯 Kotlin：日期区间、24h 环分段、周视图布局、时间输入校验、版本比较。它们都有单元测试。
+`domain/` 是不依赖 Android / Compose 的纯 Kotlin：日期区间、24h 环分段、周/月视图布局与热力值、习惯计数规则、时间输入校验、版本比较。它们都有单元测试。
 
 ```
 com.example.idem
@@ -40,7 +40,7 @@ com.example.idem
     ├── AppRoot.kt            # 顶栏 / 底栏 / 页面切换 / 全局提示
     ├── components/           # 通用控件、调色板、统一 Confirm/Notice
     ├── time/                 # 24h 环 + 记录弹窗 + 标签选择
-    ├── week/                 # 周视图 + 事件弹窗 + 分类管理
+    ├── week/                 # 周视图 / 月热力图 + 事件弹窗 + 分类管理
     ├── habits/               # Daily / Positive / Negative
     ├── usage/                # Apps：屏幕时间、24 小时分布、各应用时长
     ├── settings/             # 更新、备份、日程导入导出、锁屏快捷记录
@@ -55,6 +55,8 @@ com.example.idem
    - 某天的记录 → `RecordQueries.forDay`
    - 24h 环分段 → `RingSegments.build`
    - 周视图事件块 / 重叠 → `WeekLayout.build`
+   - 月网格 / 每日已安排时长 / 热力比例 → `MonthGrid.build` / `scheduledMillis` / `heatFraction`
+   - 习惯目标、额外计数、每日上限 → `HabitRules`
    - 时间输入校验 → `RecordTimeInput` / `EventTimeInput`
    - 前台会话 / 每日使用汇总 → `UsageSessions` / `UsageAggregator`
 4. **ViewModel 持有界面状态**：当前日期、周、选中标签、弹窗类型等。弹窗内的文本框等临时输入留在 Compose 局部状态。
@@ -93,6 +95,10 @@ com.example.idem
 - 备份 JSON 键沿用历史命名（事件的 `mainName` / `subName`），Kotlin 模型已改为更清晰的 `categoryName` / `title`，由 `EventCodec` 负责映射。
 - 缺失的标签集合（旧备份）回退默认值；**存在但为空**的集合保持为空。
 - 新版本备份（`schemaVersion` 更高）会被拒绝，不覆盖现有数据。
+- 习惯拥有独立的标签集合 `habitLabels`（schema 8），与 Time 的 main/sub
+  标签互不影响；删除/重命名习惯标签时由 `HabitsViewModel` 同步更新每条习惯。
+  习惯的目标次数/每日上限与完成计数也在 schema 8 加入，旧数据默认目标 1、
+  无标签。
 - 屏幕使用历史存于 `usageDays`（schema 7）；旧数据和旧备份缺少该键时按空历史加载。
   原始 UsageEvents 由系统保留有限时间，因此应用打开时回填最近 7 天，另有每日
   闹钟采集最近 3 天；已有某天的本地记录不会因一次更小的重读而缩小。

@@ -6,6 +6,8 @@ object StoreKeys {
     const val MAIN_LABELS = "mainLabelList"
     const val SUB_LABELS = "subLabelList"
     const val WEEK_LABELS = "weekMainLabelList"
+    /** Habits' own label set, independent from Time's main/sub labels. */
+    const val HABIT_LABELS = "habitLabelList"
     const val RECORDS = "timeRecords"
     const val EVENTS = "calendarEvents"
     const val DAILY_TASKS = "dailyTasks"

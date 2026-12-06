@@ -29,6 +29,7 @@ data class BackupSnapshot(
     val positiveTasks: List<PositiveTask>,
     val negativeBehaviors: List<NegativeBehavior>,
     val usageDays: List<UsageDay>,
+    val habitLabels: List<Label>? = null,
 )
 
 class BackupTooNewException(val schema: Int) : Exception(
@@ -50,12 +51,14 @@ object BackupCodec {
         positiveTasks: List<PositiveTask>,
         negativeBehaviors: List<NegativeBehavior>,
         usageDays: List<UsageDay>,
+        habitLabels: List<Label> = emptyList(),
     ): String = JSONObject()
         .put("schemaVersion", AppInfo.SCHEMA_VERSION)
         .put("appVersion", AppInfo.VERSION)
         .put("mainLabels", LabelCodec.toJson(mainLabels))
         .put("subLabels", LabelCodec.toJson(subLabels))
         .put("weekMainLabels", LabelCodec.toJson(weekLabels))
+        .put("habitLabels", LabelCodec.toJson(habitLabels))
         .put("records", RecordCodec.toJson(records))
         .put("calendarEvents", EventCodec.toJson(events))
         .put(
@@ -101,6 +104,7 @@ object BackupCodec {
                 positiveTasks = HabitCodec.positiveFromJson(data.optJSONArray("positiveTasks")),
                 negativeBehaviors = HabitCodec.negativeFromJson(data.optJSONArray("negativeBehaviors")),
                 usageDays = UsageCodec.fromJson(data.optJSONArray("usageDays")),
+                habitLabels = if (data.has("habitLabels")) LabelCodec.fromJson(data.optJSONArray("habitLabels")) else null,
             )
         } catch (e: BackupTooNewException) {
             throw e

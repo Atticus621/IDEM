@@ -24,6 +24,8 @@ sealed interface EventDialogState {
     data class Edit(val eventId: String) : EventDialogState
 }
 
+enum class CalendarViewMode { Week, Month }
+
 /** State + actions for the Week calendar. */
 class WeekViewModel(
     private val schedule: ScheduleRepository,
@@ -36,6 +38,10 @@ class WeekViewModel(
     val weekCategories: StateFlow<List<Label>> = labels.weekLabels
 
     var weekStartMillis by mutableLongStateOf(Dates.startOfWeek(clock.now()))
+        private set
+    var monthMillis by mutableLongStateOf(Dates.startOfMonth(clock.now()))
+        private set
+    var viewMode by mutableStateOf(CalendarViewMode.Week)
         private set
     var dialog by mutableStateOf<EventDialogState?>(null)
         private set
@@ -52,12 +58,40 @@ class WeekViewModel(
         weekStartMillis = Dates.addDays(weekStartMillis, offset * 7)
     }
 
+    fun changeMonth(offset: Int) {
+        monthMillis = Dates.addMonths(monthMillis, offset)
+    }
+
+    /** Prev/next in whichever view is visible. */
+    fun changePage(offset: Int) {
+        if (viewMode == CalendarViewMode.Month) changeMonth(offset) else changeWeek(offset)
+    }
+
+    fun switchMode(mode: CalendarViewMode) {
+        viewMode = mode
+        if (mode == CalendarViewMode.Month) {
+            // A Monday can fall in the previous month; use mid-week so the
+            // month that owns most of the visible week is shown.
+            monthMillis = Dates.startOfMonth(Dates.addDays(weekStartMillis, 3))
+        }
+    }
+
+    /** Tapping a month cell jumps to that week. */
+    fun openWeekForDay(dayMillis: Long) {
+        weekStartMillis = Dates.startOfWeek(dayMillis)
+        viewMode = CalendarViewMode.Week
+    }
+
     fun goThisWeek() {
-        weekStartMillis = Dates.startOfWeek(clock.now())
+        val now = clock.now()
+        weekStartMillis = Dates.startOfWeek(now)
+        monthMillis = Dates.startOfMonth(now)
     }
 
     fun setWeekFromDate(year: Int, monthZeroBased: Int, day: Int) {
-        weekStartMillis = Dates.startOfWeek(Dates.fromDate(year, monthZeroBased, day))
+        val dayMillis = Dates.fromDate(year, monthZeroBased, day)
+        weekStartMillis = Dates.startOfWeek(dayMillis)
+        monthMillis = Dates.startOfMonth(dayMillis)
     }
 
     // ---------- event dialog ----------

@@ -4,6 +4,30 @@ All notable changes to **24h Time Blocks** are documented here.
 The app follows [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 The persisted/backup data format has its own integer `SCHEMA_VERSION`.
 
+## [0.10.0] — 2026-12-06
+
+### Added
+- **Month calendar + heat map** — the Calendar tab switches between the week
+  grid and a Monday-first month grid. Each day is tinted from near-white to
+  red according to the scheduled hours that day (overlapping events count
+  once), with the event count and duration shown in the cell. Tap a day to
+  jump to its week.
+- **Habit target counts** — daily tasks and positive goals have a configurable
+  target (default 1). Reaching the target marks the item complete, and extra
+  taps keep increasing the count. Negative habits have a per-day limit and are
+  highlighted once today's records exceed it.
+- **Habit editing** — rename any daily task, goal or negative habit and change
+  its target/limit and label from the row's pencil button.
+- **Habit labels** — habits use their own label set (Study, Exercise, Phone,
+  Reading, Health by default), completely separate from Time record labels.
+  Labels can be added, renamed, recoloured and deleted from the Habits page.
+
+### Data
+- **Schema v8**: daily tasks gain `target` / `counts` / `labelName`, positive
+  tasks gain `target` / `count` / `labelName`, negative habits gain `limit` /
+  `labelName`, and backups include `habitLabels`. Older data and backups load
+  with a target of 1, no counts and no labels.
+
 ## [0.9.0] — 2026-12-06
 
 ### Added

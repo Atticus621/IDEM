@@ -158,11 +158,78 @@ class JsonCodecTest {
                     updatedAt = 123L,
                 ),
             ),
+            habitLabels = listOf(Label("Study", "#3b82f6"), Label("Phone", "#ef4444")),
         )
         val snapshot = BackupCodec.decode(text)
         assertEquals(listOf(Label("Study", "#3b82f6")), snapshot.mainLabels)
         assertEquals("Math", snapshot.events.single().title)
         assertEquals("Example", snapshot.usageDays.single().apps.single().label)
+        assertEquals(listOf(Label("Study", "#3b82f6"), Label("Phone", "#ef4444")), snapshot.habitLabels)
+    }
+
+    @Test
+    fun habitCodec_roundTripsCountsTargetsLimitsAndLabels() {
+        val daily = com.example.idem.data.model.DailyTask(
+            id = "d1",
+            name = "Water",
+            completedDates = setOf("2026-12-05"),
+            completionTimes = mapOf("2026-12-05" to 1_765_000_000_000L),
+            createdDate = "2026-12-01",
+            target = 3,
+            counts = mapOf("2026-12-05" to 4),
+            labelName = "Health",
+        )
+        val positive = com.example.idem.data.model.PositiveTask(
+            id = "p1",
+            name = "Push-ups",
+            done = true,
+            createTime = 1_765_000_000_000L,
+            finishTime = 1_765_000_100_000L,
+            target = 2,
+            count = 3,
+            labelName = "Exercise",
+        )
+        val negative = com.example.idem.data.model.NegativeBehavior(
+            id = "n1",
+            name = "Phone",
+            records = listOf(1_765_000_000_000L),
+            limit = 2,
+            labelName = "Phone",
+        )
+
+        assertEquals(
+            listOf(daily),
+            HabitCodec.parseDaily(HabitCodec.dailyToJson(listOf(daily)).toString()),
+        )
+        assertEquals(
+            listOf(positive),
+            HabitCodec.parsePositive(HabitCodec.positiveToJson(listOf(positive)).toString()),
+        )
+        assertEquals(
+            listOf(negative),
+            HabitCodec.parseNegative(HabitCodec.negativeToJson(listOf(negative)).toString()),
+        )
+    }
+
+    @Test
+    fun habitCodec_legacyRecordsDefaultToOneAndNoLabel() {
+        val daily = HabitCodec.parseDaily(
+            """[{"id":"d","name":"Read","completedDates":["2026-12-05"]}]""",
+        )!!.single()
+        assertEquals(1, daily.target)
+        assertTrue(daily.counts.isEmpty())
+        assertEquals("", daily.labelName)
+
+        val positive = HabitCodec.parsePositive(
+            """[{"id":"p","name":"Goal","done":true}]""",
+        )!!.single()
+        assertEquals(1, positive.target)
+        assertEquals(1, positive.count)
+        assertTrue(positive.done)
+
+        val negative = HabitCodec.parseNegative("""[{"id":"n","name":"Phone"}]""")!!.single()
+        assertEquals(1, negative.limit)
+        assertEquals("", negative.labelName)
     }
 
     @Test
@@ -203,6 +270,7 @@ class JsonCodecTest {
         val old = BackupCodec.decode("""{"schemaVersion":1,"records":[]}""")
         assertNull(old.mainLabels)
         assertNull(old.weekLabels)
+        assertNull(old.habitLabels)
 
         val empty = BackupCodec.decode(
             """{"schemaVersion":4,"mainLabels":[],"subLabels":[],"weekMainLabels":[]}""",

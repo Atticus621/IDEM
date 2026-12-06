@@ -28,6 +28,11 @@ object StoreSchema {
         // Schema 7 adds UsageRepository's `usageDays` key. Absence simply
         // means no screen-time history yet, so no rewrite is needed.
 
+        // Schema 8 adds habit counts/targets/limits and the isolated
+        // `habitLabels` set. Every parser defaults missing fields to 1 (or 0
+        // for counts) and no label, so older data loads without a rewrite;
+        // LabelRepository persists the default habit labels on first read.
+
         store.putInt(StoreKeys.SCHEMA_VERSION, AppInfo.SCHEMA_VERSION)
     }
 

@@ -31,15 +31,20 @@ class LabelRepository(private val store: KeyValueStore) {
     private val _weekLabels = MutableStateFlow(
         loadOrDefault(StoreKeys.WEEK_LABELS, Defaults.weekMainLabels),
     )
+    private val _habitLabels = MutableStateFlow(
+        loadOrDefault(StoreKeys.HABIT_LABELS, Defaults.habitLabels),
+    )
 
     val mainLabels: StateFlow<List<Label>> = _mainLabels.asStateFlow()
     val subLabels: StateFlow<List<Label>> = _subLabels.asStateFlow()
     val weekLabels: StateFlow<List<Label>> = _weekLabels.asStateFlow()
+    val habitLabels: StateFlow<List<Label>> = _habitLabels.asStateFlow()
 
     fun labels(kind: LabelKind): List<Label> = when (kind) {
         LabelKind.Main -> _mainLabels.value
         LabelKind.Sub -> _subLabels.value
         LabelKind.WeekCategory -> _weekLabels.value
+        LabelKind.Habit -> _habitLabels.value
     }
 
     /** Sub-labels that belong to [main]; empty when [main] is null. */
@@ -59,7 +64,7 @@ class LabelRepository(private val store: KeyValueStore) {
             ""
         }
         val siblings = when (kind) {
-            LabelKind.Main, LabelKind.WeekCategory -> labels(kind)
+            LabelKind.Main, LabelKind.WeekCategory, LabelKind.Habit -> labels(kind)
             LabelKind.Sub -> _subLabels.value.filter { it.parent == parentName }
         }
         if (siblings.any { it.name.trim().equals(trimmed, ignoreCase = true) }) {
@@ -134,16 +139,24 @@ class LabelRepository(private val store: KeyValueStore) {
     }
 
     /** Used by backup import and "clear all data". */
-    fun replaceAll(main: List<Label>, sub: List<Label>, week: List<Label>) {
+    fun replaceAll(
+        main: List<Label>,
+        sub: List<Label>,
+        week: List<Label>,
+        habit: List<Label> = Defaults.habitLabels,
+    ) {
         persist(StoreKeys.MAIN_LABELS, main)
         persist(StoreKeys.SUB_LABELS, sub)
         persist(StoreKeys.WEEK_LABELS, week)
+        persist(StoreKeys.HABIT_LABELS, habit)
         _mainLabels.value = main
         _subLabels.value = sub
         _weekLabels.value = week
+        _habitLabels.value = habit
     }
 
-    fun resetToDefaults() = replaceAll(Defaults.mainLabels, Defaults.subLabels, Defaults.weekMainLabels)
+    fun resetToDefaults() =
+        replaceAll(Defaults.mainLabels, Defaults.subLabels, Defaults.weekMainLabels, Defaults.habitLabels)
 
     // ---------- persistence ----------
 
@@ -172,6 +185,10 @@ class LabelRepository(private val store: KeyValueStore) {
             LabelKind.WeekCategory -> {
                 persist(StoreKeys.WEEK_LABELS, list)
                 _weekLabels.value = list
+            }
+            LabelKind.Habit -> {
+                persist(StoreKeys.HABIT_LABELS, list)
+                _habitLabels.value = list
             }
         }
     }
