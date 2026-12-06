@@ -11,4 +11,5 @@ object StoreKeys {
     const val DAILY_TASKS = "dailyTasks"
     const val POSITIVE_TASKS = "positiveTasks"
     const val NEGATIVE_BEHAVIORS = "negativeBehaviors"
+    const val USAGE_DAYS = "usageDays"
 }

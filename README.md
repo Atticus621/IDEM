@@ -4,7 +4,7 @@
 where the day went, plan the week, and build better habits — with a clean
 white-and-blue, rounded interface.
 
-> **Status:** pre-release (`v0.8.0`). The major version stays at `0` while the
+> **Status:** pre-release (`v0.9.0`). The major version stays at `0` while the
 > app is in testing.
 
 ## Features
@@ -16,6 +16,9 @@ white-and-blue, rounded interface.
   each following day as a `～` row with the original year/month/day and a day
   counter.
 - **Today navigation** — one tap from Time or Habits returns to the current day.
+- **Apps tab** — daily screen time, a 24-hour usage distribution chart and
+  per-app foreground time. Requires the one-time Android "Usage access" grant;
+  the history is stored locally in IDEM and included in backups.
 - **Week Calendar** — the whole week fits the phone screen; tap a cell to add
   an event, or tap an event to edit/delete it. Overlapping events stack with a
   count badge.
@@ -100,9 +103,14 @@ Every export includes `schemaVersion` and `appVersion`. Import rules:
 - **Same-version backups** import directly.
 - **Newer-schema backups** are rejected so data is never silently corrupted.
 
-When changing the data shape, bump `SCHEMA_VERSION`, add the rewrite to
-`Store.ensureSchema()`, keep parsers backward-compatible, and record it in
+When changing the data shape, bump `SCHEMA_VERSION`, add the migration to
+`StoreSchema.ensure()`, keep parsers backward-compatible, and record it in
 [CHANGELOG.md](CHANGELOG.md).
+
+Screen-time history (`usageDays`, schema 7) is read through Android's
+`UsageStatsManager` after the user grants "Usage access". Raw system events are
+only retained for a limited time, so IDEM stores a local daily snapshot and
+refreshes the most recent days; nothing is uploaded.
 
 ## Screenshots
 

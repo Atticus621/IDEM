@@ -10,6 +10,7 @@ import com.example.idem.data.repository.LabelRepository
 import com.example.idem.data.repository.OpResult
 import com.example.idem.data.repository.RecordRepository
 import com.example.idem.data.repository.ScheduleRepository
+import com.example.idem.data.repository.UsageRepository
 
 /**
  * Full-app backup / restore / clear.
@@ -22,6 +23,7 @@ class BackupManager(
     private val records: RecordRepository,
     private val schedule: ScheduleRepository,
     private val habits: HabitRepository,
+    private val usage: UsageRepository,
 ) {
 
     fun export(): String = BackupCodec.encode(
@@ -33,6 +35,7 @@ class BackupManager(
         dailyTasks = habits.dailyTasks.value,
         positiveTasks = habits.positiveTasks.value,
         negativeBehaviors = habits.negativeBehaviors.value,
+        usageDays = usage.days.value,
     )
 
     fun import(text: String): OpResult {
@@ -54,6 +57,7 @@ class BackupManager(
         records.replaceAll(snapshot.records)
         schedule.replaceAll(snapshot.events)
         habits.replaceAll(snapshot.dailyTasks, snapshot.positiveTasks, snapshot.negativeBehaviors)
+        usage.replaceAll(snapshot.usageDays)
         return OpResult.Success
     }
 
@@ -62,5 +66,6 @@ class BackupManager(
         records.replaceAll(emptyList())
         schedule.clear()
         habits.replaceAll(emptyList(), emptyList(), emptyList())
+        usage.replaceAll(emptyList())
     }
 }

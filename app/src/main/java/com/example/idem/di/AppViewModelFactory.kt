@@ -6,6 +6,7 @@ import com.example.idem.ui.habits.HabitsViewModel
 import com.example.idem.ui.quickadd.QuickAddViewModel
 import com.example.idem.ui.settings.SettingsViewModel
 import com.example.idem.ui.time.TimeViewModel
+import com.example.idem.ui.usage.UsageViewModel
 import com.example.idem.ui.week.WeekViewModel
 
 /** Creates each screen ViewModel with exactly its own dependencies. */
@@ -27,6 +28,12 @@ class AppViewModelFactory(private val container: AppContainer) : ViewModelProvid
             )
             modelClass.isAssignableFrom(HabitsViewModel::class.java) -> HabitsViewModel(
                 container.habits,
+                container.clock,
+                container.feedback,
+            )
+            modelClass.isAssignableFrom(UsageViewModel::class.java) -> UsageViewModel(
+                container.usage,
+                container.usageCollector,
                 container.clock,
                 container.feedback,
             )

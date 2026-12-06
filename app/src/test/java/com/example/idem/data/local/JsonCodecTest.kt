@@ -1,8 +1,10 @@
 package com.example.idem.data.local
 
 import com.example.idem.core.Dates
+import com.example.idem.data.model.AppUsage
 import com.example.idem.data.model.CalendarEvent
 import com.example.idem.data.model.Label
+import com.example.idem.data.model.UsageDay
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -147,10 +149,45 @@ class JsonCodecTest {
             dailyTasks = emptyList(),
             positiveTasks = emptyList(),
             negativeBehaviors = emptyList(),
+            usageDays = listOf(
+                UsageDay(
+                    date = "2026-12-05",
+                    totalMillis = 3_600_000L,
+                    hourlyMillis = List(24) { if (it == 9) 3_600_000L else 0L },
+                    apps = listOf(AppUsage("com.example.app", "Example", 3_600_000L)),
+                    updatedAt = 123L,
+                ),
+            ),
         )
         val snapshot = BackupCodec.decode(text)
         assertEquals(listOf(Label("Study", "#3b82f6")), snapshot.mainLabels)
         assertEquals("Math", snapshot.events.single().title)
+        assertEquals("Example", snapshot.usageDays.single().apps.single().label)
+    }
+
+    @Test
+    fun usageCodec_roundTripsDays() {
+        val days = listOf(
+            UsageDay(
+                date = "2026-12-05",
+                totalMillis = 5_400_000L,
+                hourlyMillis = List(24) { if (it == 7) 5_400_000L else 0L },
+                apps = listOf(
+                    AppUsage("com.example.a", "Alpha", 3_600_000L),
+                    AppUsage("com.example.b", "Beta", 1_800_000L),
+                ),
+                updatedAt = 42L,
+            ),
+        )
+        assertEquals(days, UsageCodec.parse(UsageCodec.encode(days)))
+    }
+
+    @Test
+    fun usageCodec_toleratesMissingHoursAndApps() {
+        val raw = """[{"date":"2026-12-05","totalMillis":60000}]"""
+        val day = UsageCodec.parse(raw)!!.single()
+        assertEquals(24, day.hourlyMillis.size)
+        assertTrue(day.apps.isEmpty())
     }
 
     @Test

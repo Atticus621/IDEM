@@ -8,12 +8,15 @@ import com.example.idem.data.local.SharedPreferencesStore
 import com.example.idem.data.local.StoreSchema
 import com.example.idem.data.platform.AndroidReminderGateway
 import com.example.idem.data.platform.QuickAddNotifier
+import com.example.idem.data.platform.UsageStatsGateway
 import com.example.idem.data.repository.HabitRepository
 import com.example.idem.data.repository.LabelRepository
 import com.example.idem.data.repository.RecordRepository
 import com.example.idem.data.repository.ScheduleRepository
+import com.example.idem.data.repository.UsageRepository
 import com.example.idem.data.service.BackupManager
 import com.example.idem.data.service.ScheduleService
+import com.example.idem.data.service.UsageCollector
 import com.example.idem.ui.components.FeedbackState
 
 /**
@@ -34,8 +37,11 @@ class AppContainer(context: Context) {
     val records = RecordRepository(store)
     val schedule = ScheduleRepository(store, AndroidReminderGateway(appContext))
     val habits = HabitRepository(store, clock)
+    val usage = UsageRepository(store)
+    val usageStats = UsageStatsGateway(appContext)
+    val usageCollector = UsageCollector(usageStats, clock)
 
-    val backups = BackupManager(labels, records, schedule, habits)
+    val backups = BackupManager(labels, records, schedule, habits, usage)
     val scheduleService = ScheduleService(schedule, labels)
     val quickAddNotifier = QuickAddNotifier(appContext, store, records, clock)
 

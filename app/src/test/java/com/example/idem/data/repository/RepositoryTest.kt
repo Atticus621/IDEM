@@ -6,6 +6,7 @@ import com.example.idem.core.Dates
 import com.example.idem.data.local.StoreKeys
 import com.example.idem.data.model.CalendarEvent
 import com.example.idem.data.model.TimeRecord
+import com.example.idem.data.model.UsageDay
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -123,6 +124,43 @@ class RepositoryTest {
         assertEquals(2, repo.negativeBehaviors.value.single().records.size)
         repo.undoNegativeRecord(habit.id)
         assertEquals(1, repo.negativeBehaviors.value.single().records.size)
+    }
+
+    @Test
+    fun usageRepository_upsertsByDateAndPersists() {
+        val store = InMemoryKeyValueStore()
+        val repo = UsageRepository(store)
+
+        repo.upsert(UsageDay(date = "2026-12-05", totalMillis = 100L))
+        repo.upsert(UsageDay(date = "2026-12-05", totalMillis = 200L))
+        repo.upsert(UsageDay(date = "2026-12-06", totalMillis = 50L))
+
+        assertEquals(2, repo.days.value.size)
+        assertEquals(200L, repo.day("2026-12-05")?.totalMillis)
+        assertEquals(listOf("2026-12-05", "2026-12-06"), repo.days.value.map { it.date })
+
+        val reloaded = UsageRepository(store)
+        assertEquals(repo.days.value, reloaded.days.value)
+    }
+
+    @Test
+    fun usageRepository_keepsOldTimestampWhenValuesDoNotChange() {
+        val repo = UsageRepository(InMemoryKeyValueStore())
+        repo.upsert(UsageDay(date = "2026-12-05", totalMillis = 100L, updatedAt = 1L))
+        repo.upsert(UsageDay(date = "2026-12-05", totalMillis = 100L, updatedAt = 99L))
+
+        assertEquals(1L, repo.day("2026-12-05")?.updatedAt)
+    }
+
+    @Test
+    fun usageRepository_neverShrinksAStoredDay() {
+        val repo = UsageRepository(InMemoryKeyValueStore())
+        repo.upsert(UsageDay(date = "2026-12-05", totalMillis = 100L))
+        repo.upsert(UsageDay(date = "2026-12-05", totalMillis = 50L))
+        assertEquals(100L, repo.day("2026-12-05")?.totalMillis)
+
+        repo.upsert(UsageDay(date = "2026-12-05", totalMillis = 200L))
+        assertEquals(200L, repo.day("2026-12-05")?.totalMillis)
     }
 
     @Test

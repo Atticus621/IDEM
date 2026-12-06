@@ -25,6 +25,9 @@ object StoreSchema {
         // began; a never-completed task is anchored to today.
         if (stored < 6) backfillDailyCreatedDates(store, Dates.dateStr(clock.now()))
 
+        // Schema 7 adds UsageRepository's `usageDays` key. Absence simply
+        // means no screen-time history yet, so no rewrite is needed.
+
         store.putInt(StoreKeys.SCHEMA_VERSION, AppInfo.SCHEMA_VERSION)
     }
 

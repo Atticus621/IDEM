@@ -39,13 +39,13 @@ Hard rules:
 - `domain/` — RecordQueries, RecordTimeInput, EventTimeInput, RingSegments,
   WeekLayout, AppVersion
 - `data/local/` — KeyValueStore, *Codec, StoreKeys, StoreSchema
-- `data/repository/` — Label, Record, Schedule, Habit (with OpResult)
-- `data/service/` — BackupManager, ScheduleService
+- `data/repository/` — Label, Record, Schedule, Habit, Usage (with OpResult)
+- `data/service/` — BackupManager, ScheduleService, UsageCollector
 - `di/` — AppContainer, AppViewModelFactory
-- `ui/time`, `ui/week`, `ui/habits`, `ui/settings` — one ViewModel + Screen each
+- `ui/time`, `ui/week`, `ui/habits`, `ui/usage`, `ui/settings` — one ViewModel + Screen each
 - `ui/quickadd` — lock-screen quick-add Activity/Screen/ViewModel
 - `ui/components/` — shared controls, FeedbackHost, PaletteGrid
-- `data/platform/` — notifications, quick-add launcher, boot receiver, alarms
+- `data/platform/` — notifications, quick-add launcher, boot receiver, alarms, usage stats
 
 ## Data notes
 
@@ -61,6 +61,11 @@ Hard rules:
   (broadcast) → `QuickAddActivity` with `showWhenLocked`. The activity PendingIntent
   form would trigger the PIN bouncer on secure lock screens. Enabling also
   requires `SYSTEM_ALERT_WINDOW` (the BAL exemption); no overlay bubble is drawn.
+- Screen-time history lives under `usageDays` (schema 7). It is read from
+  Android's `UsageStatsManager` with the special `PACKAGE_USAGE_STATS` grant and
+  stored locally by `UsageRepository`. Raw events are only retained by Android
+  for a limited time, so the Apps tab refreshes the last 7 days and a daily
+  alarm snapshots the last 3 days; the repository never shrinks a stored day.
 
 ## Style
 

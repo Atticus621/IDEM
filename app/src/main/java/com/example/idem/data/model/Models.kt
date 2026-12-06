@@ -74,3 +74,25 @@ data class NegativeBehavior(
     val name: String,
     val records: List<Long>,
 )
+
+/**
+ * One app's foreground time within a [UsageDay].
+ * [label] is captured when the usage is collected so history still has a
+ * readable name after an app is uninstalled.
+ */
+data class AppUsage(
+    val packageName: String,
+    val label: String = "",
+    val durationMillis: Long = 0,
+)
+
+/** Locally stored screen-time summary for one calendar day. */
+data class UsageDay(
+    /** Canonical padded ISO date ("yyyy-MM-dd"). */
+    val date: String,
+    val totalMillis: Long = 0,
+    /** 24 local-hour buckets; index 0 is 00:00–01:00. */
+    val hourlyMillis: List<Long> = List(24) { 0L },
+    val apps: List<AppUsage> = emptyList(),
+    val updatedAt: Long = 0,
+)

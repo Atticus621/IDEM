@@ -15,5 +15,6 @@ class BootReceiver : BroadcastReceiver() {
         }
         val app = context.applicationContext as? IdemApplication ?: return
         app.container.quickAddNotifier.showIfEnabled()
+        UsageCollectScheduler.schedule(context)
     }
 }

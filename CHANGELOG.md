@@ -4,6 +4,19 @@ All notable changes to **24h Time Blocks** are documented here.
 The app follows [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 The persisted/backup data format has its own integer `SCHEMA_VERSION`.
 
+## [0.9.0] — 2026-12-06
+
+### Added
+- **Apps tab** — daily screen time, a 24-hour usage distribution chart and
+  per-app foreground time, built from Android's on-device usage statistics.
+  Requires the one-time "Usage access" grant; the history is stored only in
+  IDEM. A daily alarm refreshes the snapshot even on days the app is not
+  opened.
+
+### Data
+- **Schema v7**: adds `usageDays` (per-day total, 24 hourly buckets and per-app
+  durations). Older data and backups load with no usage history.
+
 ## [0.8.0] — 2026-12-06
 
 ### Added
@@ -186,7 +199,7 @@ The persisted/backup data format has its own integer `SCHEMA_VERSION`.
 - **Schema v4**: daily tasks store `completedDates` (per-day history) instead
   of a single resetting `done` flag.
 
-## [2.2.0] — 2026-12-05
+## [0.0.0] — 2026-12-05
 
 ### Changed
 - **App renamed to IDEM** (launcher label and in-app header).

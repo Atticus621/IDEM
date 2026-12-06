@@ -40,6 +40,8 @@ import com.example.idem.ui.settings.SettingsScreen
 import com.example.idem.ui.settings.SettingsViewModel
 import com.example.idem.ui.time.TimeScreen
 import com.example.idem.ui.time.TimeViewModel
+import com.example.idem.ui.usage.UsageScreen
+import com.example.idem.ui.usage.UsageViewModel
 import com.example.idem.ui.week.WeekScreen
 import com.example.idem.ui.week.WeekViewModel
 
@@ -47,6 +49,7 @@ private enum class AppTab(val icon: String, val label: String, val subtitle: Str
     Time("🕒", "Time", "Your day at a glance"),
     Week("📅", "Week", "Plan your week"),
     Habits("🎯", "Habits", "Build better habits"),
+    Apps("📱", "Apps", "Screen time & app usage"),
     Settings("⚙", "Settings", "Settings"),
 }
 
@@ -56,6 +59,7 @@ fun AppRoot(container: AppContainer) {
     val timeViewModel: TimeViewModel = viewModel(factory = factory)
     val weekViewModel: WeekViewModel = viewModel(factory = factory)
     val habitsViewModel: HabitsViewModel = viewModel(factory = factory)
+    val usageViewModel: UsageViewModel = viewModel(factory = factory)
     val settingsViewModel: SettingsViewModel = viewModel(factory = factory)
 
     var tab by rememberSaveable { mutableStateOf(AppTab.Time) }
@@ -73,6 +77,7 @@ fun AppRoot(container: AppContainer) {
                     AppTab.Time -> TimeScreen(timeViewModel)
                     AppTab.Week -> WeekScreen(weekViewModel)
                     AppTab.Habits -> HabitsScreen(habitsViewModel)
+                    AppTab.Apps -> UsageScreen(usageViewModel)
                     AppTab.Settings -> SettingsScreen(settingsViewModel)
                 }
             }

@@ -8,6 +8,7 @@ import com.example.idem.data.model.Label
 import com.example.idem.data.model.NegativeBehavior
 import com.example.idem.data.model.PositiveTask
 import com.example.idem.data.model.TimeRecord
+import com.example.idem.data.model.UsageDay
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -27,6 +28,7 @@ data class BackupSnapshot(
     val dailyTasks: List<DailyTask>,
     val positiveTasks: List<PositiveTask>,
     val negativeBehaviors: List<NegativeBehavior>,
+    val usageDays: List<UsageDay>,
 )
 
 class BackupTooNewException(val schema: Int) : Exception(
@@ -47,6 +49,7 @@ object BackupCodec {
         dailyTasks: List<DailyTask>,
         positiveTasks: List<PositiveTask>,
         negativeBehaviors: List<NegativeBehavior>,
+        usageDays: List<UsageDay>,
     ): String = JSONObject()
         .put("schemaVersion", AppInfo.SCHEMA_VERSION)
         .put("appVersion", AppInfo.VERSION)
@@ -63,6 +66,7 @@ object BackupCodec {
         )
         .put("positiveTasks", HabitCodec.positiveToJson(positiveTasks))
         .put("negativeBehaviors", HabitCodec.negativeToJson(negativeBehaviors))
+        .put("usageDays", UsageCodec.toJson(usageDays))
         .put("exportTime", Dates.fullDateTime(System.currentTimeMillis()))
         .toString(2)
 
@@ -96,6 +100,7 @@ object BackupCodec {
                 },
                 positiveTasks = HabitCodec.positiveFromJson(data.optJSONArray("positiveTasks")),
                 negativeBehaviors = HabitCodec.negativeFromJson(data.optJSONArray("negativeBehaviors")),
+                usageDays = UsageCodec.fromJson(data.optJSONArray("usageDays")),
             )
         } catch (e: BackupTooNewException) {
             throw e

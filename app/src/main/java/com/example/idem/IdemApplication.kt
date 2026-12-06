@@ -1,6 +1,7 @@
 package com.example.idem
 
 import android.app.Application
+import com.example.idem.data.platform.UsageCollectScheduler
 import com.example.idem.di.AppContainer
 
 class IdemApplication : Application() {
@@ -10,5 +11,7 @@ class IdemApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        // Keep the daily screen-time snapshot running after a reboot/update.
+        UsageCollectScheduler.schedule(this)
     }
 }
